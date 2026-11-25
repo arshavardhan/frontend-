@@ -5,9 +5,11 @@ import { api, errorMessage } from '../lib/api';
 import useAsync from '../hooks/useAsync';
 import { ErrorState, LoadingState } from '../components/shared/States';
 import { ProgressBar } from '../components/shared/Progress';
-import Stage2LessonView from '../components/stage/Stage2LessonView';
+import Stage2Reader from '../components/stage/Stage2Reader';
 
-const stateText = (state) => state?.replaceAll('_', ' ') ?? '';
+const stateText = (state) => (state === 'preview' ? 'preview · exercises coming soon' : state?.replaceAll('_', ' ') ?? '');
+/** Level of a batch: Development Advanced is Level 3, every other batch here is Level 2. */
+export const batchLevel = (batchId) => (batchId === 'development-advanced' ? 3 : 2);
 const accountError = 'Open this module from your learning path.';
 
 export default function FoundationWorkPage({ lesson = false }) {
@@ -26,18 +28,19 @@ export default function FoundationWorkPage({ lesson = false }) {
   const items = outlineQ.data?.items ?? [];
   const here = items.findIndex((i) => i.itemId === `${q.concept}:${part}`);
   const nextItem = here >= 0 ? items.slice(here + 1).find((i) => i.state !== 'awaiting_content') ?? null : null;
-  const back = () => {
-    // Lessons return to their stage (Level 2) or tunnel, not to a separate outline page.
-    if (lesson && !q.tunnel) navigate('stage2');
-    else if (lesson) navigate(`tunnel/${q.tunnel}`, { from: q.from });
-    else if (q.tunnel) navigate(`tunnel/${q.tunnel}`, { from: q.from });
-    else navigate('stage2');
+  const level = batchLevel(q.batch);
+  const back = (groupId) => {
+    // Lessons return to their card on the level's learning path, or to their tunnel.
+    if (lesson && !q.tunnel) navigate(`level/${level}/path`, typeof groupId === 'string' ? { group: groupId } : {});
+    // Tunnel work returns to its tunnel level (AI) or the tunnel overview.
+    else if (q.tunnel) navigate(q.level ? `tunnel/${q.tunnel}/level/${q.level}` : `tunnel/${q.tunnel}`, { from: q.from });
+    else navigate(level === 3 ? 'level/3/path' : 'stage2');
   };
   const [opening, setOpening] = useState('');
   /** Challenges open the ticket the server stores them under (written or CodeLab). */
-  const open = async (item) => {
+  const open = async (item, moduleId = q.module) => {
     if (item.kind !== 'challenge') {
-      navigate('stage2/lesson', { ...q, concept: item.conceptId, part: item.kind });
+      navigate('stage2/lesson', { ...q, module: moduleId, concept: item.conceptId, part: item.kind });
       return;
     }
     setOpening(item.itemId);
@@ -47,19 +50,19 @@ export default function FoundationWorkPage({ lesson = false }) {
       if (challenge?.storage?.moduleId) storage = challenge.storage;
     } catch { /* fall back to the outline's reference */ }
     finally { setOpening(''); }
-    navigate('stage2/ticket', { ...q, module: storage.moduleId, challenge: storage.challengeId || undefined, concept: item.conceptId, outline: q.module });
+    navigate('stage2/ticket', { ...q, module: storage.moduleId, challenge: storage.challengeId || undefined, concept: item.conceptId, outline: moduleId });
   };
 
   const data = result.data;
   if (lesson && valid && data && !result.error) {
     return (
-      <Stage2LessonView q={q} lesson={data} outline={outlineQ.data} onOpen={open} onBack={back}
+      <Stage2Reader q={q} lesson={data} outline={outlineQ.data} onOpen={open} onBack={back}
         onReload={async () => { await result.reload(); outlineQ.reload(); refresh(); }} />
     );
   }
   return (
     <div className="stage2-page foundation-work">
-      <button type="button" className="back-nav-btn" onClick={back}><ChevronLeft size={16} /> {q.tunnel ? 'Tunnel overview' : 'Level 2'}</button>
+      <button type="button" className="back-nav-btn" onClick={back}><ChevronLeft size={16} /> {q.tunnel ? (q.level ? `AI Quest · Level ${q.level}` : 'Tunnel overview') : `Level ${level}`}</button>
       {!valid ? <ErrorState message={accountError} /> : result.error ? <ErrorState message={result.error} onRetry={result.reload} /> : result.loading && !data ? <LoadingState /> : data && (
         lesson ? <LessonBody data={data} refInput={ref} nextItem={nextItem} onNext={() => (nextItem ? open(nextItem) : back())}
           onReload={async () => { await result.reload(); outlineQ.reload(); refresh(); }} /> : (
@@ -74,7 +77,7 @@ export default function FoundationWorkPage({ lesson = false }) {
               <h2><BookOpen size={20} /> Module activities</h2>
               <ul className="foundation-items">{data.items.map((item) => {
                 const awaiting = item.status === 'awaiting_content' || item.state === 'awaiting_content';
-                const available = !awaiting && ['available', 'in_progress', 'completed'].includes(item.state) && Boolean(item.conceptId);
+                const available = !awaiting && ['available', 'in_progress', 'completed', 'preview'].includes(item.state) && Boolean(item.conceptId);
                 return (
                   <li key={item.itemId}><button type="button" onClick={() => open(item)} disabled={!available || Boolean(opening)}>
                     <span><strong>{item.title}</strong><small>{item.kind === 'guided' ? 'Guided problem' : item.kind} · {awaiting ? 'Content coming soon' : stateText(item.state)}{opening === item.itemId ? ' · Opening…' : ''}</small></span>

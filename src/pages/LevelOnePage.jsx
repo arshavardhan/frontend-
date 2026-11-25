@@ -14,7 +14,7 @@ const LEVEL1_ART = stageScene(1);
 const LEVEL1_MARKERS = stageNextMarkers(1);
 
 export default function LevelOnePage() {
-  const { stageModules, navigate, run, milestones, journey, finalizePath, refresh, triggerToast } = useApp();
+  const { stageModules, navigate, milestones, journey, finalizePath, refresh, triggerToast } = useApp();
   const [busy, setBusy] = useState(false);
 
   const level1 = journey?.levels?.find((level) => level.number === 1);
@@ -43,12 +43,13 @@ export default function LevelOnePage() {
     try {
       switch (module.completionRule) {
         case 'orientation':
-          await run(() => api.post('journey/stage-modules/complete', { number: 1, moduleKey: module.key }), 'Welcome module completed.');
+          // The welcome guide completes this module when the learner finishes its last page.
+          navigate('level/1/guide');
           break;
         case 'profile_setup': navigate('profile'); break;
         case 'path_exploration': await continueCourse(); break;
         case 'path_finalization':
-          // One career path: starting it finishes Discover and the learner moves on to Learn.
+          // One Developer course: starting it finishes Discover and the learner moves on to Learn.
           await finalizePath(MAIN_PATH);
           navigate('stage2');
           break;
@@ -68,7 +69,7 @@ export default function LevelOnePage() {
   const allDone = modules.length > 0 && !next;
   const ctaLabel = !next ? 'Continue to Level 2: Learn'
     : completed === 0 ? 'Start Learning'
-    : next.completionRule === 'path_finalization' ? 'Start the Development Path' : 'Continue Learning';
+    : next.completionRule === 'path_finalization' ? 'Start the Developer course' : 'Continue Learning';
 
   const rows = modules.map((m) => ({
     key: m.key, position: m.position, title: m.title, description: m.description, meta: `${m.estimatedMinutes} min`,

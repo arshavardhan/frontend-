@@ -50,7 +50,7 @@ describe('DSA Dungeon pages', () => {
     render(<DsaDungeonPage />);
     fireEvent.click(await screen.findByRole('button', { name: /chapter 3: linked list/i }));
     expect(globalThis.__app.navigate).toHaveBeenCalledWith('dsa/chapter', { id: 'DSA03' });
-    expect(screen.getByRole('button', { name: /test with blitz80/i }).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: /test with blitz80/i })).toBeNull();
   });
 
   it('the chapter lists its problems and opens one in the editor', async () => {

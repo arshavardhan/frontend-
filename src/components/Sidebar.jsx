@@ -1,7 +1,7 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import {
-  Home, BookOpen, Code2, Trophy, ArrowRight,
+  Home, BookOpen, Code2, Trophy, ArrowRight, Layers, Map as MapIcon, CornerUpLeft,
   PanelLeftClose, PanelLeftOpen,
 } from 'lucide-react';
 import { crestTitle, rankTitle, xpProgress } from '../utils/journey';
@@ -12,6 +12,17 @@ const NAV_ITEMS = [
   { id: 'build', label: 'CodeLab', icon: Code2, route: 'build' },
   { id: 'challenges', label: 'Challenges', icon: Trophy, route: 'challenges' },
 ];
+
+/** The learner's current level: its scene and its full learning path. Follows them as they level up. */
+export const levelSceneRoute = (n) => (n === 1 ? 'level/1' : n === 2 ? 'stage2' : `level/${n}`);
+export const levelPathRoute = (n) => (n === 1 ? 'level/1' : n === 2 ? 'stage2/overview' : `level/${n}/path`);
+
+/** The level whose pages are on screen (`level/3`, `level/3/path`, `stage2/overview` …), or null elsewhere. */
+export function viewedLevel(path) {
+  if (path === 'stage2' || path === 'stage2/overview') return 2;
+  const n = Number(/^level\/(\d+)(?:\/path)?$/.exec(path)?.[1]);
+  return n >= 1 && n <= 10 ? n : null;
+}
 
 /** Shield crest for the learner's current journey level; text and progress are live. */
 function LevelCrest({ level, title, percent, onOpen, compact }) {
@@ -46,16 +57,47 @@ export default function Sidebar() {
 
   const currentPath = currentRoute.path;
 
+  // The level section follows the stage on screen: on Level 3's pages it shows Level 3, elsewhere the learner's own level.
+  const shownLevel = viewedLevel(currentPath) ?? currentLevel;
+  const pathRoute = levelPathRoute(shownLevel);
+  const sceneRoute = levelSceneRoute(shownLevel);
+  const levelItems = [
+    { id: 'path', label: 'Learning Path', icon: Layers, route: pathRoute },
+    ...(sceneRoute !== pathRoute ? [{ id: 'scene', label: `Level ${shownLevel} Overview`, icon: MapIcon, route: sceneRoute }] : []),
+    ...(shownLevel !== currentLevel ? [{ id: 'mine', label: `Back to Level ${currentLevel}`, icon: CornerUpLeft, route: levelSceneRoute(currentLevel) }] : []),
+  ];
+  const levelActive = (item) => item.id !== 'mine' && (currentPath === item.route || (item.id === 'scene' && currentPath === `level/${shownLevel}`)
+    || (item.id === 'path' && currentPath === `level/${shownLevel}/path`));
+  const onLevelPage = levelItems.some(levelActive);
+
   const isNavActive = (item) => {
     if (item.id === 'home') {
-      return currentPath === 'home' || currentPath.startsWith('level/') || currentPath === 'discover' || currentPath.startsWith('path/')
-        || currentPath.startsWith('tunnel/') || currentPath.startsWith('stage2');
+      return !onLevelPage && (currentPath === 'home' || currentPath.startsWith('level/') || currentPath === 'discover' || currentPath.startsWith('path/')
+        || currentPath.startsWith('tunnel/') || currentPath.startsWith('stage2'));
     }
     return currentPath === item.route;
   };
 
-  const go = (route) => {
-    navigate(route);
+  const navButton = (item, active) => {
+    const Icon = item.icon;
+    return (
+      <button
+        type="button"
+        key={item.id}
+        className={`sidebar-nav-btn ${active ? 'is-active' : ''}`}
+        onClick={() => go(item.route)}
+        title={sidebarCollapsed ? item.label : undefined}
+        aria-current={active ? 'page' : undefined}
+      >
+        <Icon size={24} strokeWidth={2} className="nav-icon" />
+        <span className="nav-label">{item.label}</span>
+      </button>
+    );
+  };
+
+  const go = (route, query) => {
+    if (query) navigate(route, query);
+    else navigate(route);
     setMobileMenuOpen(false);
   };
 
@@ -81,7 +123,7 @@ export default function Sidebar() {
               title={crestTitle(currentLevel)}
               percent={levelProgress}
               compact={sidebarCollapsed}
-              onOpen={() => go(currentLevel === 1 ? 'level/1' : currentLevel === 2 ? 'stage2' : `level/${currentLevel}`)}
+              onOpen={() => go(sceneRoute)}
             />
             <div className="tk-stagecard__xp" title={`${progress.percent}% of the way to XP level ${platformLevel + 1}`}>
               <span>Lv. {platformLevel} · {title}</span>
@@ -89,24 +131,16 @@ export default function Sidebar() {
             </div>
           </div>
 
+          <h2 className="tk-navhead">Menu</h2>
           <nav className="sidebar-nav-list" aria-label="Primary sections">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = isNavActive(item);
-              return (
-                <button
-                  type="button"
-                  key={item.id}
-                  className={`sidebar-nav-btn ${item.id === 'stage2' ? 'sidebar-stage2-btn' : ''} ${active ? 'is-active' : ''}`}
-                  onClick={() => go(item.route)}
-                  title={sidebarCollapsed ? item.label : undefined}
-                  aria-current={active ? 'page' : undefined}
-                >
-                  <Icon size={24} strokeWidth={2} className="nav-icon" />
-                  <span className="nav-label">{item.label}</span>
-                </button>
-              );
-            })}
+            {NAV_ITEMS.map((item) => navButton(item, isNavActive(item)))}
+          </nav>
+
+          <h2 className="tk-navhead">
+            {shownLevel === currentLevel ? 'Your level' : 'Viewing'} <span className="tk-navhead__pill">Level {shownLevel}</span>
+          </h2>
+          <nav className="sidebar-nav-list" aria-label={`Level ${shownLevel} pages`}>
+            {levelItems.map((item) => navButton(item, levelActive(item)))}
           </nav>
 
           <div className="tk-promo">

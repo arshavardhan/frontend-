@@ -383,3 +383,7 @@
 .tk-sidebar.is-dark .collapse-action-btn { color: #9fb0e0; }
 .tk-sidebar.is-dark .collapse-action-btn:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
 .tk-sidebar.is-dark .tk-promo { box-shadow: 0 0 0 1px #2c3f7c; }
+
+.tk-sidebar.is-dark .tk-navhead { color: #7f8cb8; }
+.tk-sidebar.is-dark .tk-navhead__pill { background: #18306b; color: #9ec2ff; }
+.app-sidebar.tk-sidebar.is-dark.is-collapsed .tk-navhead { background: #22346a; }

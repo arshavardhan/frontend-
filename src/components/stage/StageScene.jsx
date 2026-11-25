@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, LayoutDashboard, MessagesSquare } from 'lucide-react';
+import { ArrowLeft, LayoutDashboard } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import JourneyMarker from '../journey/JourneyMarker';
 import JourneyProgressBar from '../journey/JourneyProgressBar';
@@ -8,8 +8,6 @@ import { levelInfo } from '../../utils/journey';
 
 const TABS = [
   { id: 'overview', label: 'Level Overview', icon: LayoutDashboard },
-  { id: 'resources', label: 'Resources', icon: BookOpen },
-  { id: 'discussion', label: 'Discussion', icon: MessagesSquare },
 ];
 
 export const levelRoute = (n) => (n === 1 ? 'level/1' : n === 2 ? 'stage2' : `level/${n}`);
@@ -102,7 +100,7 @@ export function StageFrame({ children }) {
   const box = useArtFit(artRef, top?.art ?? { width: 1836, height: 1494, alignY: 0.5 });
 
   function selectLevel(m) {
-    if (m.status === 'locked') { setLocked(m); return; }
+    // Locked levels open too, as a preview: the level page says what unlocks it.
     if (travel || m.level === level) return;
     const pos = shown?.markers?.find((x) => x.n === m.level)?.pos ?? { x: 50, y: 50 };
     setTravel({ x: pos.x, y: pos.y });
@@ -164,14 +162,6 @@ export function StageFrame({ children }) {
               </div>
               <div role="tabpanel" id={`st-panel-${tab}`} aria-labelledby={`st-tab-${tab}`} className="l1-panel__body">
                 {tab === 'overview' && c.overview}
-                {tab === 'resources' && c.resources}
-                {tab === 'discussion' && (
-                  <div className="l1-empty">
-                    <MessagesSquare size={30} />
-                    <strong>Level discussions are under development</strong>
-                    <span>Questions and replies for Level {c.level} will appear here once discussions open.</span>
-                  </div>
-                )}
               </div>
             </section>
           )}

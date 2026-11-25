@@ -201,3 +201,99 @@ def extra_handle(path, q, method, s):
     if path=='stage2/challenges': return {'conceptId':q.get('conceptId'),'storage':{'moduleId':'FE01','challengeId':'FE01-slow-page'},'workspace':{'type':'lab'}}
     if path=='careers/me' and onboarded: return {'activeCareerPath':{'id':'software-development'},'switchAvailable':False,'pathProgress':[]}
     return None
+
+
+# ---- GET levels/overview (shape from tecklozy backend src/stages/levels/levelOverview.service.ts)
+# Controlled test data for screenshot comparison. The 'ref2' / 'ref3' scenarios reproduce the
+# twelve-card reference screens; they are fixtures, not curriculum.
+LEVELS = {
+  1: ('discover','Discover','Discover','emerald','Explore Your Tech Future','Tech Future','Explore the Development path, set up your profile and choose the direction you want to grow in.','/illustrations/stages/pedestal-1.webp'),
+  2: ('core-foundations','Learn Basics','Core Foundations','azure','Build a Strong Foundation','Foundation','Master the core concepts, tools and building blocks to create real solutions.','/illustrations/level2-sidebar-castle.png'),
+  3: ('advanced-development','Learn Advanced','Advanced Development','gold','Build Like a Senior Engineer','Senior Engineer','Go beyond fundamentals. Master advanced concepts, architect real systems and build production-ready solutions.','/illustrations/levels/level-3-landmark.png'),
+  4: ('start-building','Start Building','Project Workflow','ember','Build Real Projects','Real Projects','Plan, build and ship a real product with a professional team workflow.','/illustrations/stages/pedestal-4.webp'),
+  5: ('networking','Networking','Community','teal','Grow Your Network','Your Network','Connect with mentors, professionals and peers who help you grow faster.','/illustrations/stages/pedestal-5.webp'),
+  6: ('advanced-building','Advanced Building','Production Builds','indigo','Ship Production Projects','Production Projects','Build larger, production-grade projects and contribute to team builds.','/illustrations/stages/pedestal-6.webp'),
+  7: ('interview-prep','Interview Prep','Interview Ready','crimson','Ace Your Interviews','Interviews','Practise technical problems, system design and behavioural interviews.','/illustrations/stages/pedestal-7.webp'),
+  8: ('apply','Apply','Job Search','sky','Land the Right Role','Right Role','Apply to roles that match your verified skills, and track every application.','/illustrations/stages/pedestal-8.webp'),
+  9: ('premium','Premium','Career Coaching','royal-amber','Accelerate Your Career','Your Career','Mentor coaching, salary benchmarks and one-to-one reviews.','/illustrations/stages/pedestal-9.webp'),
+  10: ('alumni-connect','Alumni Connect','Alumni','orchid','Give Back and Keep Growing','Keep Growing','Join the alumni network, mentor new learners and keep learning.','/illustrations/stages/pedestal-10.webp'),
+}
+REF_MODULES = {
+  2: [('Core Concepts','code',6),('Build & Compose','layout',6),('Workflows & Tools','list',5),('Real Development','rocket',4),('Data & APIs','database',5),('API Integration','network',5),('Databases & Storage','database',5),('Authentication & Security','shield',5),('Testing & Debugging','flask',4),('Performance & Optimization','activity',4),('Deployment & Hosting','cloud',4),('Level 2 Capstone','target',6)],
+  3: [('Advanced Concepts','code',6),('System Design','layout',6),('Build & Scale','code',5),('Deploy & Maintain','cloud',4),('Databases at Scale','database',5),('Architecture & APIs','network',5),('Security & Reliability','shield',5),('Performance & Optimization','activity',4),('Observability & Monitoring','chart',4),('Team & Collaboration','users',4),('DevOps & Automation','infinity',4),('Level 3 Capstone','target',6)],
+}
+PLANNED = {
+  4: [('Project Planning','list'),('Git & Team Workflow','git'),('Build Your First Project','hammer'),('Code Review','review')],
+  5: [('Your Developer Brand','user'),('Mentor Sessions','mentor'),('Study Groups','users'),('Community Events','calendar')],
+  6: [('Production-Grade Projects','rocket'),('Testing at Scale','flask'),('Team Builds','users'),('Deploy & Monitor','activity')],
+  7: [('DSA Interview Practice','code'),('System Design Interviews','network'),('Behavioural Interviews','message'),('Mock Interviews','mic')],
+  8: [('Resume & Portfolio','file'),('Job Matching','target'),('Application Tracker','list'),('Offer Negotiation','handshake')],
+  9: [('Mentor Coaching','mentor'),('Salary Benchmarks','chart'),('One-to-One Reviews','review'),('Career Strategy','compass')],
+  10: [('Alumni Network','globe'),('Mentor New Learners','heart'),('Give-Back Projects','sparkles'),('Lifelong Learning','infinity')],
+}
+
+def level_overview(n, scenario_name):
+    lid, title, label, theme, hero, hl, summary, landmark = LEVELS[n]
+    batch = {2: 'development-basics', 3: 'development-advanced'}.get(n)
+    enrolled = n in (2, 3)
+    if n in REF_MODULES:
+        mods = [{'id': f'M{i+1:02d}', 'position': i+1, 'title': t, 'icon': ic, 'track': None, 'lessonCount': ls, 'estimatedMinutes': None,
+                 'status': 'published', 'state': 'available' if i == 0 else 'locked', 'isNext': i == 0,
+                 'target': {'type': 'batch-module', 'batchId': batch, 'moduleId': f'M{i+1:02d}'}} for i, (t, ic, ls) in enumerate(REF_MODULES[n])]
+        state, publication, req, action = 'available', 'published', None, {'kind': 'start', 'label': 'Start Learning', 'target': mods[0]['target']}
+        completion = f'Complete all {len(mods)} modules to finish Level {n}.' if n == 3 else f'Complete all {len(mods)} modules, then pass the qualification ticket to unlock Level 3.'
+    elif n == 1:
+        st = modules_stage(1)
+        mods = [{'id': m['key'], 'position': m['position'], 'title': m['title'], 'icon': ['compass','user','map','target'][i], 'track': None, 'lessonCount': None,
+                 'estimatedMinutes': m['estimatedMinutes'], 'status': 'published', 'state': 'completed' if m['isCompleted'] else 'locked' if m['isLocked'] else 'available',
+                 'isNext': i == 1, 'target': {'type': 'stage-module', 'key': m['key'], 'completionRule': m['completionRule']}} for i, m in enumerate(st['modules'])]
+        state, publication, req, action = 'in_progress', 'published', None, {'kind': 'continue', 'label': 'Continue', 'target': mods[1]['target']}
+        completion = "Complete all 4 Discover modules and the Development path's Discover course to unlock Level 2."
+    else:
+        mods = [{'id': f'L{n}-{i+1:02d}', 'position': i+1, 'title': t, 'icon': ic, 'track': None, 'lessonCount': None, 'estimatedMinutes': None,
+                 'status': 'upcoming', 'state': 'upcoming', 'isNext': False, 'target': None} for i, (t, ic) in enumerate(PLANNED[n])]
+        state, publication = 'locked', 'in_preparation'
+        req = f'Complete Level {n-1}: {LEVELS[n-1][1]} to unlock {title}.'
+        action = {'kind': 'unlock', 'label': f'Continue Level {n-1}', 'level': n-1}
+        completion = "Completion requirements will be published with this level's curriculum."
+    done = sum(1 for m in mods if m['state'] == 'completed')
+    return {
+      'level': {'number': n, 'id': lid, 'title': title, 'label': label, 'summary': summary, 'outcomes': [],
+                'emblem': {'badge': '/illustrations/levels/badge-3-gold.webp' if n == 3 else f'/illustrations/stages/badge-{n}.webp', 'icon': 'compass'}, 'theme': theme,
+                'artwork': {'hero': f'/illustrations/levels/level-{n}-hero.jpg', 'heroAlt': '', 'landmark': landmark, 'landmarkAlt': ''},
+                'publication': publication},
+      'hero': {'title': hero, 'highlight': hl, 'summary': summary},
+      'access': {'state': state, 'unlocked': state != 'locked', 'enrolled': enrolled, 'requirement': req, 'details': None},
+      'batch': {'id': batch, 'title': 'Development Basics' if n == 2 else 'Development Advanced'} if enrolled else None,
+      'curriculum': {'kind': 'planned' if publication == 'in_preparation' else 'batch', 'reviewStatus': 'proposed' if publication == 'in_preparation' else 'approved'},
+      'progress': {'modulesCompleted': done, 'modulesTotal': len(mods), 'percent': done * 100 // len(mods), 'lessonsTotal': None, 'publishedModules': len(mods)},
+      'modules': mods,
+      'rewards': {'xp': 25 if n <= 3 else 0, 'badge': {'id': lid, 'title': f'Level {n} Badge'} if n <= 3 else None, 'currencies': [], 'requirement': completion},
+      'sections': [{'id': s, 'label': s.title(), 'available': True} for s in (['practice'] if n == 1 else ['practice', 'projects', 'tools', 'competition'] if n in (2, 3) else [])],
+      'nextAction': action,
+      'extras': {'projects': [{'id': 'p1', 'title': 'Support Desk', 'summary': 'A ticketing app with accessible forms, a REST API and PostgreSQL storage.', 'skills': ['REST APIs', 'SQL joins'], 'unlocksAfter': 'BE06', 'status': 'coming_soon'}] if n in (2, 3) else [],
+                 'competitions': [{'id': 'c1', 'title': 'Deployment Order Challenge', 'summary': 'Order services so every dependency deploys first.', 'status': 'available', 'problemSlug': 'topological-sort-bfs'}] if n in (2, 3) else [],
+                 'quests': []},
+    }
+
+_base_extra = extra_handle
+def extra_handle(path, q, method, s):
+    if path == 'stage2/batches/me' and s.get('name') == 'ref3':
+        return {'enrolled': True, 'batch': {'id': 'development-advanced', 'title': 'Development Advanced'}}
+    if path == 'levels/overview':
+        return level_overview(int(q.get('number', '1')), s.get('name'))
+    if path == 'tools/connections':
+        return {'items': [{'tool': 'github', 'title': 'GitHub', 'description': 'Show your repositories on your profile.', 'connected': False, 'handle': None, 'profileUrl': None}]}
+    if path == 'stage2/validation-challenges':
+        return {'batchId': q.get('batchId'), 'items': [{'challengeId': 'FE01-slow-page', 'moduleId': 'FE01', 'title': 'Slow product page', 'kind': 'lab'}]}
+    return _base_extra(path, q, method, s)
+
+_base_scenario = scenario
+def scenario(name):
+    if name in ('ref2', 'ref3'):
+        s = _base_scenario('stage2')
+        s['name'] = name
+        g = s['dashboard']['gamification']
+        g['totalXp'], g['streakDays'] = (2450, 12) if name == 'ref2' else (5750, 18)
+        return s
+    return _base_scenario(name)

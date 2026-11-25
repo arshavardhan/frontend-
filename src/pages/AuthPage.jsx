@@ -78,7 +78,7 @@ export default function AuthPage() {
   };
 
   const heading = {
-    signin: ['WELCOME BACK', 'Sign in to Teklozy', 'Enter your credentials to resume your 10-level career path.'],
+    signin: ['WELCOME BACK', 'Sign in to Teklozy', 'Enter your credentials to resume your 10-level Developer course.'],
     signup: ['CREATE ACCOUNT', 'Join the Tech Journey', 'Start your tech journey and build your portfolio from day one.'],
     reset: ['RESET PASSWORD', 'Choose a new password', 'Use at least 12 characters. Other signed-in devices will be signed out.'],
   }[mode];
@@ -98,7 +98,7 @@ export default function AuthPage() {
           </div>
 
           {/* Stepper Pill */}
-          <div className="auth-steps-pill" aria-label="Career path sequence">
+          <div className="auth-steps-pill" aria-label="Learning sequence">
             <span>Learn</span>
             <ChevronRight size={12} />
             <span>Build</span>
@@ -272,7 +272,7 @@ export default function AuthPage() {
               <strong>Instant Guest Preview</strong>
             </div>
             <p className="guest-preview-desc">
-              Explore all 10 milestones, interactive lessons, quizzes and AI paths with a pre-configured learner account.
+              Explore all 10 milestones, interactive lessons and quizzes of the Developer course with a pre-configured learner account.
             </p>
             <div className="guest-creds-strip">
               <span><code>guest@teklozy.demo</code></span>

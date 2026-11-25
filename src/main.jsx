@@ -6,25 +6,24 @@ import Topbar from './components/Topbar';
 import Sidebar from './components/Sidebar';
 import AuthPage from './pages/AuthPage';
 import HomePage from './pages/HomePage';
-import PathSelectionPage from './pages/PathSelectionPage';
-import PathDetailsPage from './pages/PathDetailsPage';
 import LessonPage from './pages/LessonPage';
+import WelcomeGuidePage from './pages/WelcomeGuidePage';
 import LearnPage from './pages/LearnPage';
 import GenericPage from './pages/GenericPage';
 import CodeLabPage from './pages/CodeLabPage';
-import Stage2Page from './pages/Stage2Page';
 import Stage2TicketPage from './pages/Stage2TicketPage';
 import FoundationWorkPage from './pages/FoundationWorkPage';
 import TunnelPage from './pages/TunnelPage';
 import { StageFrame } from './components/stage/StageScene';
 import { LoadingState } from './components/shared/States';
+import { legacyRedirect } from './router';
 
 // The problem page carries the Monaco editor, so it loads only when a problem is opened.
 const DsaProblemPage = lazy(() => import('./pages/DsaProblemPage'));
 import LevelOnePage from './pages/LevelOnePage';
 import LevelTwoPage from './pages/LevelTwoPage';
 import StageLevelPage from './pages/StageLevelPage';
-import LevelPathPage from './pages/LevelPathPage';
+import LevelOverviewPage from './pages/LevelOverviewPage';
 import DsaDungeonPage from './pages/DsaDungeonPage';
 import DsaChapterPage from './pages/DsaChapterPage';
 import './style.css';
@@ -32,6 +31,8 @@ import './stage2.css';
 import './styles/tokens.css';
 import './styles/redesign.css';
 import './styles/dsa.css';
+import './styles/level-overview.css';
+import './styles/reader.css';
 
 function Toast() {
   const { toastMessage } = useApp();
@@ -44,16 +45,29 @@ function Toast() {
   );
 }
 
-/** `level/3/path` … `level/10/path`: a level's full learning path. */
-const levelPathOf = (path) => /^level\/(\d+)\/path$/.exec(path)?.[1];
+/** `level/1/path` … `level/10/path` (and the older `stage2/overview`): a level's full learning path. */
+function levelPathOf(path) {
+  if (path === 'stage2/overview') return 2;
+  const n = Number(/^level\/(\d+)\/path$/.exec(path)?.[1]);
+  return n >= 1 && n <= 10 ? n : null;
+}
+
+function Redirect({ to }) {
+  const { navigate } = useApp();
+  React.useEffect(() => { navigate(to, {}, true); }, [to, navigate]);
+  return null;
+}
 
 /** Screens from the redesign render edge to edge inside the shell. */
 function viewportClass(path) {
   if (path === 'home') return 'viewport-home';
+  if (path === 'level/1/guide') return '';
   if (path === 'tunnel/dsa' || path === 'dsa/chapter' || path === 'dsa/problem') return 'viewport-dsa';
-  if (levelPathOf(path)) return 'viewport-wide';
+  if (levelPathOf(path)) return 'viewport-level';
   if (path.startsWith('level/') || path === 'stage2') return 'viewport-scene';
-  if (path.startsWith('path/') || path === 'stage2/overview' || path.startsWith('tunnel/')) return 'viewport-wide';
+  // AI Quest map and level pages fill the screen below the top bar (no page scroll on desktop).
+  if (path === 'tunnel/ai' || /^tunnel\/ai\/level\/\d$/.test(path)) return 'viewport-quest';
+  if (path === 'stage2/overview' || path.startsWith('tunnel/')) return 'viewport-wide';
   return '';
 }
 
@@ -95,18 +109,17 @@ function AppContent() {
   }
 
   // Full-width distraction-free studio for Lesson, Path Details, and Stage 2 Ticket
-  const isStudioMode = routePath === 'lesson' || routePath === 'stage2/ticket' || routePath === 'stage2/lesson' || routePath === 'dsa/problem';
+  const isStudioMode = routePath === 'lesson' || routePath === 'level/1/guide' || routePath === 'stage2/ticket' || routePath === 'stage2/lesson' || routePath === 'dsa/problem';
   const isCodeLab = routePath === 'stage2/ticket' && currentRoute?.query?.view === 'lab';
 
   const renderActiveScreen = () => {
     if (routePath === 'home') return <HomePage />;
-    if (routePath === 'discover') return <PathSelectionPage />;
-    if (routePath.startsWith('path/')) return <PathDetailsPage key={routePath} />;
+    if (legacyRedirect(routePath)) return <Redirect to={legacyRedirect(routePath)} />;
     if (routePath === 'lesson') return <LessonPage />;
+    if (routePath === 'level/1/guide') return <WelcomeGuidePage key={currentRoute.raw} />;
     if (routePath === 'level/2' || routePath === 'stage2') return <LevelTwoPage />;
-    if (routePath === 'stage2/overview') return <Stage2Page />;
     if (routePath === 'level/1') return <LevelOnePage />;
-    if (levelPathOf(routePath)) return levelPathOf(routePath) === '2' ? <Stage2Page /> : <LevelPathPage key={routePath} level={Number(levelPathOf(routePath))} />;
+    if (levelPathOf(routePath)) return <LevelOverviewPage key={levelPathOf(routePath)} level={levelPathOf(routePath)} section={currentRoute?.query?.section ?? null} />;
     if (routePath.startsWith('level/')) {
       const n = Number(routePath.split('/')[1]);
       if (n >= 3 && n <= 10) return <StageLevelPage level={n} />;

@@ -3,26 +3,25 @@ import { useApp } from '../context/AppContext';
 import { api, errorMessage } from '../lib/api';
 import { Sparkles, FileText, ArrowRight, Search, HelpCircle, Lock, Check } from 'lucide-react';
 
-/** Every lesson of the current path's Discover course, searchable and filterable by format. */
+/** Every Discover lesson of the Developer course, searchable and filterable by format. */
 export default function LearnPage() {
-  const { paths, selectedPath, navigate, triggerToast } = useApp();
+  const { navigate, triggerToast } = useApp();
   const [filterType, setFilterType] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [course, setCourse] = useState(null);
   const [error, setError] = useState('');
-  const currentPath = selectedPath || paths[0];
+  // One Developer course; its internal pathway id stays 'software-development'.
+  const currentPath = { id: 'software-development' };
 
   useEffect(() => {
-    if (!currentPath) return;
     setCourse(null);
     api
       .get('journey/level', { number: 1, pathwayId: currentPath.id })
       .then((d) => setCourse(d?.course ?? null))
       .catch((e) => setError(errorMessage(e)));
-  }, [currentPath?.id]);
+  }, []);
 
-  if (!currentPath) return <div className="learn-catalog-page"><p>Loading…</p></div>;
-  const lessons = (course?.modules ?? []).flatMap((m) => m.lessons.map((l) => ({ ...l, module: m.title })));
+    const lessons = (course?.modules ?? []).flatMap((m) => m.lessons.map((l) => ({ ...l, module: m.title })));
   const format = (l) => (l.kind === 'quiz' ? 'QUIZ' : l.contentFormat === 'visual' ? 'VISUAL' : 'READING');
   const filtered = lessons.filter((l) => {
     const q = searchQuery.trim().toLowerCase();
@@ -31,7 +30,7 @@ export default function LearnPage() {
 
   const open = (l) => {
     if (!course?.enrollmentId) {
-      navigate(`path/${currentPath.id}`);
+      navigate('level/1');
       return;
     }
     if (!l.access.allowed && !l.isCompleted) {
@@ -47,10 +46,10 @@ export default function LearnPage() {
         <div>
           <span className="section-eyebrow">LESSONS</span>
           <h1>Learning Space</h1>
-          <p>Every lesson of the {currentPath.name} Discover course.</p>
+          <p>Every Discover lesson of the Developer course.</p>
         </div>
-        <button className="btn-switch-track-top" onClick={() => navigate('discover')}>
-          <span>Paths ({currentPath.name})</span>
+        <button className="btn-switch-track-top" onClick={() => navigate('level/1/path')}>
+          <span>Course overview</span>
           <ArrowRight size={14} />
         </button>
       </div>
@@ -74,11 +73,11 @@ export default function LearnPage() {
       {course && !course.enrollmentId && (
         <div className="learn-bottom-cta-banner">
           <div>
-            <h3>Enroll to start the {currentPath.name} course</h3>
-            <p>Enrolling is free and lets you open every lesson in order.</p>
+            <h3>Start the Developer course</h3>
+            <p>Level 1: Discover opens every lesson in order.</p>
           </div>
-          <button className="btn-banner-action" onClick={() => navigate(`path/${currentPath.id}`)}>
-            <span>Open course</span>
+          <button className="btn-banner-action" onClick={() => navigate('level/1')}>
+            <span>Go to Level 1</span>
             <ArrowRight size={14} />
           </button>
         </div>

@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { api, errorMessage } from '../lib/api';
 import VisualSections from '../components/VisualSections';
-import { Play, Check, Lock, BookOpen, Layers, Target, NotebookPen, FileText, ArrowRight, HelpCircle, ExternalLink, ArrowLeft, Settings, Maximize } from 'lucide-react';
+import LessonReader from '../components/reader/LessonReader';
+import { Check, Lock, HelpCircle } from 'lucide-react';
 
 const REFLECTION_MIN = 20;
 
@@ -131,9 +132,8 @@ export default function LessonPage() {
   const [material, setMaterial] = useState(null);
   const [visual, setVisual] = useState(null);
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState('About');
+  const [notesOpen, setNotesOpen] = useState(false);
   const [reflection, setReflection] = useState('');
-  const [format, setFormat] = useState('video');
 
   const loadCourse = useCallback(async () => {
     try {
@@ -151,15 +151,13 @@ export default function LessonPage() {
   const modules = course?.modules ?? [];
   const allLessons = useMemo(() => modules.flatMap((m) => m.lessons.map((l) => ({ ...l, moduleId: m.id }))), [modules]);
   const lesson = allLessons.find((l) => l.id === lessonId);
-  const module = modules.find((m) => m.lessons.some((l) => l.id === lessonId));
   const index = allLessons.findIndex((l) => l.id === lessonId);
   const prev = index > 0 ? allLessons[index - 1] : null;
   const next = index >= 0 && index < allLessons.length - 1 ? allLessons[index + 1] : null;
 
   useEffect(() => {
     setReflection(localStorage.getItem(`teklozy-reflection-${lessonId}`) || '');
-    setActiveTab('About');
-    setFormat('video');
+    setNotesOpen(false);
   }, [lessonId]);
 
   useEffect(() => {
@@ -185,7 +183,7 @@ export default function LessonPage() {
 
   const complete = async () => {
     if (reflection.trim().length < REFLECTION_MIN) {
-      setActiveTab('Notes');
+      setNotesOpen(true);
       triggerToast(`Write a short reflection (at least ${REFLECTION_MIN} characters) in Notes to complete this lesson.`);
       return;
     }
@@ -208,200 +206,72 @@ export default function LessonPage() {
   }
   if (!lesson) return <div className="generic-workspace-page"><p>This lesson is not part of the course.</p></div>;
 
-  const moduleDone = module ? module.lessons.filter((l) => l.isCompleted).length : 0;
-  const progressPercent = module ? Math.round((moduleDone / module.lessons.length) * 100) : 0;
-  const takeaways = visual?.keyTakeaways ?? [];
-  const objectives = visual?.learningObjectives ?? material?.lesson?.objectives ?? [];
-  const resources = material?.resources ?? [];
 
   const kindLabel = (l) => (l.kind === 'quiz' ? 'Quiz' : l.contentFormat === 'visual' ? 'Visual' : l.contentFormat === 'video' ? 'Video' : 'Reading');
-  const moduleIndex = modules.indexOf(module);
-  const moduleLessons = module?.lessons ?? [];
-  const posInModule = moduleLessons.findIndex((l) => l.id === lessonId);
-  const upNext = moduleLessons.slice(posInModule + 1);
-  const videoResource = resources.find((r) => r.kind === 'video');
-  const textResources = resources.filter((r) => r.kind === 'text');
   const locked = !lesson.access.allowed && !lesson.isCompleted;
-  const FORMATS = [
-    { id: 'video', label: 'Video', icon: Play },
-    { id: 'visual', label: 'Visual', icon: Layers },
-    { id: 'reading', label: 'Reading', icon: BookOpen },
-  ];
+  const reading = material?.reading ?? null;
+  const pad = (n) => String(n).padStart(2, '0');
+  const nav = {
+    title: course.title,
+    sections: modules.map((m, mi) => ({
+      id: m.id,
+      kicker: `Module ${pad(mi + 1)}`,
+      title: m.title,
+      progress: `${m.lessons.filter((l) => l.isCompleted).length}/${m.lessons.length}`,
+      items: m.lessons.map((l) => ({
+        id: l.id,
+        kind: l.kind,
+        title: l.title,
+        state: l.isCompleted ? 'completed' : !l.access.allowed ? 'locked' : 'available',
+        meta: `${kindLabel(l)}${l.estimatedMinutes ? ` · ${l.estimatedMinutes} min` : ''}`,
+        onOpen: () => go(l),
+      })),
+    })),
+  };
+  const visualContent = lesson.contentFormat === 'visual' && visual ? (
+    <>
+      <VisualSections sections={visual.sections} />
+      {visual.quickCheck && <QuickCheck lessonId={lessonId} quickCheck={visual.quickCheck} />}
+    </>
+  ) : null;
+  const formats = reading?.formats ?? { read: true, visual: null, watch: null };
+  const needsReflection = lesson.kind !== 'quiz' && !lesson.isCompleted && lesson.access.allowed;
+  const primary = needsReflection ? { label: 'Complete lesson', icon: 'check', onClick: complete }
+    : next ? { label: `Next: ${next.title}`, onClick: () => go(next) }
+    : { label: 'Back to Level 1', onClick: () => navigate('level/1') };
 
   return (
-    <div className="ls-shell">
-      {/* Left: the module, its progress and every lesson with its state. */}
-      <aside className="ls-left" aria-label="Module lessons">
-        <button className="ls-back" onClick={() => navigate('level/1')} aria-label="Back to Level 1"><ArrowLeft size={20} /></button>
-        <span className="ls-kicker">Module {String(moduleIndex + 1).padStart(2, '0')}</span>
-        <h2 className="ls-module">{module?.title}</h2>
-        <div className="ls-progress"><span className="ls-bar"><span style={{ width: `${progressPercent}%` }} /></span><b>{progressPercent}%</b></div>
-        <nav className="ls-lessons">
-          {moduleLessons.map((l, idx) => {
-            const isCurrent = l.id === lessonId;
-            const isLocked = !l.access.allowed && !l.isCompleted;
-            return (
-              <button key={l.id} className={`ls-lesson ${isCurrent ? 'is-current' : ''} ${l.isCompleted ? 'is-done' : ''} ${isLocked ? 'is-locked' : ''}`} onClick={() => go(l)} disabled={isLocked}>
-                <span className="ls-lesson__icon">
-                  {l.isCompleted ? <Check size={16} strokeWidth={3} /> : isLocked ? <Lock size={16} /> : <Play size={14} fill="currentColor" />}
-                </span>
-                <span className="ls-lesson__text"><strong>{idx + 1}. {l.title}</strong><small>{kindLabel(l)} · {l.estimatedMinutes} min</small></span>
-              </button>
-            );
-          })}
-        </nav>
-        <div className="ls-complete-card">
-          <h3>Complete this module</h3>
-          <ul>
-            {moduleLessons.map((l) => <li key={l.id} className={l.isCompleted ? 'is-done' : ''}><span>{l.isCompleted ? <Check size={13} strokeWidth={3} /> : null}</span>{l.title}</li>)}
-          </ul>
-          <small>{moduleDone} of {moduleLessons.length} lessons complete</small>
+    <LessonReader
+      nav={nav}
+      currentId={lessonId}
+      onBack={() => navigate('level/1')}
+      backLabel="Level 1"
+      pill={`Lesson ${index + 1} of ${allLessons.length}`}
+      minutes={lesson.estimatedMinutes}
+      title={reading?.title ?? visual?.title ?? lesson.title}
+      intro={locked || lesson.kind === 'quiz' ? null : reading?.intro}
+      blocks={locked || lesson.kind === 'quiz' ? [] : reading?.blocks ?? []}
+      formats={locked || lesson.kind === 'quiz' ? null : formats}
+      visualContent={locked || lesson.kind === 'quiz' ? null : visualContent}
+      notice={locked ? (
+        <p className="lr-notice"><Lock size={18} /> <span>{lesson.access.nextAction || 'Finish the earlier lessons first.'}</span></p>
+      ) : !material && lesson.kind !== 'quiz' ? <p className="lr-notice">Loading lesson…</p> : null}
+      after={needsReflection ? (
+        <div className="lr-extra">
+          <details open={notesOpen} onToggle={(e) => setNotesOpen(e.currentTarget.open)}>
+            <summary>Your reflection <small>{reflection.trim().length}/{REFLECTION_MIN} characters to complete</small></summary>
+            <div className="lr-extra__body">
+              <label className="visually-hidden" htmlFor="lr-reflection">Your reflection</label>
+              <textarea id="lr-reflection" className="notes-textarea" value={reflection} maxLength={2000}
+                placeholder={`What did you learn? Write at least ${REFLECTION_MIN} characters; this reflection is saved when you complete the lesson.`}
+                onChange={(e) => { setReflection(e.target.value); localStorage.setItem(`teklozy-reflection-${lessonId}`, e.target.value); }} />
+            </div>
+          </details>
         </div>
-      </aside>
-
-      {/* Centre: the lesson itself. */}
-      <main className="ls-center">
-        <div className="ls-toprow">
-          <span className="ls-pill">Lesson {index + 1} of {allLessons.length}</span>
-          {lesson.kind !== 'quiz' && (
-            <div className="ls-formats" role="tablist" aria-label="Lesson format">
-              {FORMATS.map((f) => (
-                <button key={f.id} role="tab" aria-selected={format === f.id} className={format === f.id ? 'is-active' : ''} onClick={() => setFormat(f.id)}>
-                  <f.icon size={15} /> {f.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        <h1 className="ls-title">{visual?.title || lesson.title}</h1>
-
-        {locked ? (
-          <div className="level-locked-prompt-box">
-            <div className="locked-icon-bubble"><Lock size={28} /></div>
-            <h3>This lesson is locked</h3>
-            <p>{lesson.access.nextAction || 'Finish the earlier lessons first.'}</p>
-          </div>
-        ) : lesson.kind === 'quiz' ? (
-          <CourseQuiz enrollmentId={course.enrollmentId} lesson={lesson} onPassed={loadCourse} />
-        ) : (
-          <>
-            {format === 'video' && (
-              <>
-                <div className="ls-player">
-                  {videoResource?.url && /youtube\.com|youtu\.be/.test(videoResource.url) ? (
-                    <iframe title={videoResource.title} src={`https://www.youtube-nocookie.com/embed/${(videoResource.url.match(/(?:v=|youtu\.be\/)([\w-]{6,})/) || [])[1] || ''}`} allow="accelerometer; encrypted-media; picture-in-picture" allowFullScreen />
-                  ) : (
-                    <div className="ls-player__placeholder">
-                      <span className="ls-player__play"><Play size={34} fill="currentColor" /></span>
-                      <strong>Lesson video</strong>
-                      <small>The video for “{lesson.title}” will play here.</small>
-                    </div>
-                  )}
-                  <div className="ls-player__bar" aria-hidden="true">
-                    <Play size={18} fill="currentColor" /><span>0:00 / {lesson.estimatedMinutes}:00</span>
-                    <span className="ls-player__track"><span /></span>
-                    <span className="ls-chip">CC</span><span>1x</span><Settings size={18} /><Maximize size={18} />
-                  </div>
-                </div>
-                <section className="ls-card ls-summary">
-                  <h3><FileText size={18} /> Video summary</h3>
-                  {textResources.length ? textResources.map((r) => <p key={r.id}>{r.body.split(/\n{2,}/)[0]}</p>) : (
-                    <div className="ls-skeleton"><span /><span /><span /></div>
-                  )}
-                  <ul className="ls-chapters">
-                    <li><span>0:00</span> Introduction</li>
-                    <li><span>{Math.max(1, Math.round(lesson.estimatedMinutes / 3))}:00</span> Key idea</li>
-                    <li><span>{Math.max(2, Math.round((lesson.estimatedMinutes * 2) / 3))}:00</span> Recap</li>
-                  </ul>
-                </section>
-              </>
-            )}
-            {format === 'visual' && (visual ? <VisualSections sections={visual.sections} /> : (
-              <section className="ls-card ls-placeholder"><Layers size={28} /><strong>Visual lesson</strong><small>Diagrams and step-by-step visuals for this lesson will appear here.</small></section>
-            ))}
-            {format === 'reading' && (
-              <section className="ls-card reading-article-body">
-                {textResources.map((r) => (
-                  <section key={r.id}><h3>{r.title}</h3>{r.body.split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}</section>
-                ))}
-                {!material && <p>Loading lesson…</p>}
-                {material && textResources.length === 0 && <div className="ls-skeleton"><span /><span /><span /><span /></div>}
-              </section>
-            )}
-            {format === 'visual' && visual?.quickCheck && <QuickCheck lessonId={lessonId} quickCheck={visual.quickCheck} />}
-
-            <div className="ls-tabs" role="tablist">
-              {[['About', BookOpen, 'About'], ['Takeaways', Target, 'Key Takeaways'], ['Resources', Layers, 'Resources'], ['Notes', NotebookPen, 'Notes']].map(([key, Icon, label]) => (
-                <button key={key} className={activeTab === key ? 'is-active' : ''} onClick={() => setActiveTab(key)} role="tab" aria-selected={activeTab === key}>
-                  <Icon size={18} /> {label}
-                </button>
-              ))}
-            </div>
-            <div className="ls-card ls-tabpanel">
-              {activeTab === 'About' && (
-                <>
-                  <h3><Target size={20} className="ls-blue" /> What you’ll learn</h3>
-                  <ul className="ls-checks">
-                    {(objectives.length ? objectives : [lesson.title]).map((o) => <li key={o}><Check size={16} strokeWidth={3} />{o}</li>)}
-                  </ul>
-                </>
-              )}
-              {activeTab === 'Takeaways' && (takeaways.length ? (
-                <ul className="ls-checks">{takeaways.map((t) => <li key={t.id}><Check size={16} strokeWidth={3} /><span><strong>{t.title}</strong>{t.description ? ` ${t.description}` : ''}</span></li>)}</ul>
-              ) : <div className="ls-skeleton"><span /><span /></div>)}
-              {activeTab === 'Resources' && (resources.filter((r) => r.kind !== 'text').length ? resources.filter((r) => r.kind !== 'text').map((r) => (
-                <div className="ls-resource" key={r.id}><FileText size={16} /><strong>{r.title}</strong>{r.url && <a href={r.url} target="_blank" rel="noreferrer noopener">Open <ExternalLink size={12} /></a>}</div>
-              )) : <p className="ls-muted">Slides, downloads and links for this lesson will appear here.</p>)}
-              {activeTab === 'Notes' && (
-                <>
-                  <textarea className="notes-textarea" value={reflection} maxLength={2000}
-                    placeholder={`What did you learn? Write at least ${REFLECTION_MIN} characters; this reflection is saved when you complete the lesson.`}
-                    onChange={(e) => { setReflection(e.target.value); localStorage.setItem(`teklozy-reflection-${lessonId}`, e.target.value); }} />
-                  <small className="ls-muted">{reflection.trim().length}/{REFLECTION_MIN} characters minimum</small>
-                </>
-              )}
-            </div>
-          </>
-        )}
-
-        <footer className="ls-footer">
-          {prev ? <button className="ls-prev" onClick={() => go(prev)}><ArrowLeft size={18} /> Previous</button> : <span />}
-          {lesson.kind !== 'quiz' && !lesson.isCompleted && lesson.access.allowed ? (
-            <button className="ls-next" onClick={complete}>Complete lesson <Check size={18} strokeWidth={3} /></button>
-          ) : next ? (
-            <button className="ls-next" onClick={() => go(next)}>Next: {next.title} <ArrowRight size={18} /></button>
-          ) : (
-            <button className="ls-next" onClick={() => navigate('level/1')}>Back to Level 1 <Check size={18} strokeWidth={3} /></button>
-          )}
-        </footer>
-      </main>
-
-      {/* Right: module progress and what comes next. */}
-      <aside className="ls-right" aria-label="Module progress">
-        <section className="ls-card ls-modprog">
-          <div><h3>Module Progress</h3><span>{moduleDone} of {moduleLessons.length} lessons</span></div>
-          <div className="ls-progress"><span className="ls-bar"><span style={{ width: `${progressPercent}%` }} /></span><b>{progressPercent}%</b></div>
-        </section>
-        <section className="ls-card ls-upnext">
-          <h3>Up Next in this Module</h3>
-          {upNext.length === 0 && <p className="ls-muted">This is the last lesson of the module.{next ? ` Next up: ${next.title}.` : ''}</p>}
-          {upNext.map((l, i) => {
-            const isLocked = !l.access.allowed && !l.isCompleted;
-            return (
-              <button key={l.id} className="ls-upnext__row" onClick={() => go(l)} disabled={isLocked}>
-                <span className="ls-upnext__icon">{l.isCompleted ? <Check size={16} strokeWidth={3} /> : isLocked ? <Lock size={16} /> : <Play size={14} fill="currentColor" />}</span>
-                <strong>{posInModule + i + 2}. {l.title}</strong><small>{l.estimatedMinutes} min</small>
-              </button>
-            );
-          })}
-        </section>
-        <section className="ls-card ls-coursecard">
-          <h3>Course</h3>
-          <p>{course.title}</p>
-          <div className="ls-progress"><span className="ls-bar"><span style={{ width: `${course.percent}%` }} /></span><b>{course.percent}%</b></div>
-          <small className="ls-muted">{course.completedModules} of {course.totalModules} modules complete</small>
-        </section>
-      </aside>
-    </div>
+      ) : null}
+      footer={{ prev: prev ? { onClick: () => go(prev) } : null, primary }}
+    >
+      {lesson.kind === 'quiz' && !locked && <CourseQuiz enrollmentId={course.enrollmentId} lesson={lesson} onPassed={loadCourse} />}
+    </LessonReader>
   );
 }

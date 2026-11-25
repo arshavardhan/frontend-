@@ -1,0 +1,119 @@
+/* ==========================================================================
+   Home · journey map layout (map view)
+   Normal document flow: heading and view switcher, then the mountain map, then
+   streak and side quests. Nothing is layered over the artwork except its own
+   hotspots, so it all reflows cleanly from 360px to ultra-wide.
+   Artwork: journey-map-v3.jpg, 1530×753. Hotspots are % of the painting, so
+   they scale with it and stay on their painted badges.
+   ========================================================================== */
+
+.teklozy-main-viewport.viewport-home { overflow: visible !important; height: auto; }
+
+.hj-page {
+  --hj-gap: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--hj-gap);
+  padding: 14px 16px 24px;
+  min-width: 0;
+}
+.hj-page :focus-visible { outline: 3px solid #1f7bff; outline-offset: 2px; }
+
+/* ---------- Map card ---------- */
+.hj-map {
+  position: relative; min-width: 0; display: flex; flex-direction: column;
+  border-radius: 22px; overflow: hidden; isolation: isolate;
+  background: linear-gradient(180deg, #eaf4ff 0%, #d6ebfd 100%);
+  box-shadow: var(--rd-shadow, 0 10px 30px rgba(18, 44, 92, 0.1));
+}
+
+.hj-head {
+  position: relative; z-index: 2;
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 28px;
+  padding: 22px 26px 18px; color: var(--rd-ink, #0f1b3d);
+}
+.hj-head__title { min-width: 0; flex: 1 1 360px; }
+.hj-head .hm-kicker { color: var(--rd-ink-2, #2a3654); font-size: 13px; }
+.hj-head h1 { margin: 6px 0 0; font-size: clamp(26px, 2.6vw, 42px); font-weight: 800; line-height: 1.08; letter-spacing: -0.025em; color: var(--rd-ink, #0f1b3d); }
+.hj-head h1 em { font-style: normal; background: linear-gradient(90deg, #4aa8ff, #1f7bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hj-head__aside { display: grid; justify-items: start; gap: 10px; flex: 0 1 auto; min-width: 0; }
+.hj-head__aside p { margin: 0; max-width: 36ch; font-size: 15px; line-height: 1.4; font-weight: 500; color: var(--rd-ink-2, #2a3654); }
+.hj-head .hm-toggle { margin: 0; background: #fff; box-shadow: 0 4px 14px rgba(18, 44, 92, 0.12); }
+.hj-head .hm-toggle button { white-space: nowrap; padding: 8px 14px; font-size: 14px; }
+.hj-map.is-leaving .hj-head { transition: opacity 0.35s ease; opacity: 0; }
+
+/* The stage box keeps the painting's own proportions; the painting never crops or stretches. */
+.hj-stagebox { position: relative; min-width: 0; }
+.hj-stage {
+  position: relative; width: 100%; aspect-ratio: 1530 / 753;
+  container-type: inline-size; overflow: hidden;
+}
+.hj-stage .hm-world { position: absolute; inset: 0; transition: transform 0.78s cubic-bezier(0.65, 0, 0.35, 1); }
+.hj-stage .hm-world.is-traveling { transform: scale(1.8); }
+.hj-stage .hm-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
+.hj-stage .hm-hot { width: 4.6%; height: 9.4%; }
+.hj-stage .hm-hot__here svg { min-width: 14px; min-height: 14px; }
+.hj-stage.is-flying .hm-hot { opacity: 0; transition: opacity 0.3s ease; }
+.hj-stage.is-fading .hm-world { transition: opacity 0.3s ease; opacity: 0; }
+.hj-stage .hm-tip { z-index: 9; }
+
+/* ---------- Streak and side quests ---------- */
+.hj-side {
+  min-width: 0; display: grid; gap: var(--hj-gap); align-content: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+}
+.hj-side .rail-card { margin: 0; min-width: 0; }
+.hj-side .sq-list { display: grid; gap: 12px; }
+.hj-side .sq-quest { grid-template-columns: minmax(0, 1fr) 84px; min-height: 0; padding: 14px 12px 14px 16px; border-radius: 16px; gap: 12px; }
+.hj-side .sq-quest h3 { font-size: 17px; }
+.hj-side .sq-quest h3 span { font-size: 13px; }
+.hj-side .sq-quest p { font-size: 12.5px; margin: 5px 0 9px; }
+.hj-side .sq-quest__btn { font-size: 13.5px; padding: 6px 13px; }
+.hj-side .sq-quest__art { width: 84px; height: 84px; border-radius: 13px; }
+
+/* ---------- Wide: map column + streak/quests column ---------- */
+@media (min-width: 1181px) {
+  .hj-page { grid-template-columns: minmax(0, 1fr) clamp(300px, 22vw, 370px); align-items: start; }
+  /* On very wide or short screens the map stops growing once it would run past the fold;
+     the same painting, softened, fills the bands beside it. */
+  .hj-stage { margin-inline: auto; width: min(100%, max(720px, calc((100vh - var(--topbar-height, 68px) - 230px) * 1530 / 753))); }
+  .hj-stagebox::before {
+    content: ''; position: absolute; inset: -30px; z-index: -1; pointer-events: none;
+    background: url('/illustrations/journey-map-v3.jpg') center / cover no-repeat;
+    filter: blur(24px) saturate(1.05) brightness(1.04);
+  }
+  .hj-stagebox { overflow: hidden; }
+  .hj-head { background: rgba(240, 247, 255, 0.96); }
+  .hj-side { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 1181px) and (max-height: 760px) {
+  .hj-head { padding: 14px 22px 12px; }
+  .hj-head h1 { font-size: 30px; }
+  .hj-side .sk-week { display: none; }
+}
+
+/* ---------- Medium: everything stacks; streak and quests sit side by side under the map ---------- */
+@media (max-width: 1180px) {
+  .hj-page { padding: 12px 14px 22px; }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 640px) {
+  .hj-page { --hj-gap: 12px; padding: 0 0 18px; }
+  .hj-map { border-radius: 0; box-shadow: none; }
+  .hj-head { padding: 16px 16px 14px; gap: 10px; }
+  .hj-head__title { flex-basis: 100%; }
+  .hj-head .hm-kicker { font-size: 11px; }
+  .hj-head h1 { font-size: 26px; }
+  .hj-head__aside p { font-size: 14px; }
+  .hj-head .hm-toggle button { padding: 7px 12px; font-size: 13.5px; }
+  .hj-stage .hm-hot__here small { display: none; }
+  .hj-side { padding: 0 12px; }
+  .hj-side .sq-quest { grid-template-columns: minmax(0, 1fr) 72px; }
+  .hj-side .sq-quest__art { width: 72px; height: 72px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hj-stage .hm-world { transition: none; }
+  .hj-stage .hm-world.is-traveling { transform: none; }
+}

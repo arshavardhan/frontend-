@@ -27,7 +27,7 @@ const VISUALS = {
 };
 
 export function toPath(item) {
-  const visual = VISUALS[item.id] ?? { icon: Sparkles, badge: 'CAREER PATH', skills: [], stage2Batch: null, kind: 'other', shortName: item.displayTitle || item.title, accent: '#0b63f6', heroArt: '/illustrations/path-art-dev.svg', heroScene: '/illustrations/path-hero-temple.jpg' };
+  const visual = VISUALS[item.id] ?? { icon: Sparkles, badge: 'DEVELOPER COURSE', skills: [], stage2Batch: null, kind: 'other', shortName: item.displayTitle || item.title, accent: '#0b63f6', heroArt: '/illustrations/path-art-dev.svg', heroScene: '/illustrations/path-hero-temple.jpg' };
   return {
     id: item.id,
     name: item.displayTitle || item.title,

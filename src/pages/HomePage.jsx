@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Map as MapIcon, List, MapPin, Check, Lock } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import JourneyProgressBar from '../components/journey/JourneyProgressBar';
 import LevelListView from '../components/journey/LevelListView';
 import LockedLevelModal from '../components/journey/LockedLevelModal';
-import { HomeStreak, SideQuests } from '../components/JourneyWidgets';
+import { SideQuests } from '../components/JourneyWidgets';
 import { unlockRequirement } from '../utils/journey';
 import { preloadStageScenes } from '../components/stage/StageScene';
 
@@ -26,23 +25,23 @@ function MapHotspot({ milestone, position, onSelect, onHover, shaking }) {
 }
 
 /**
- * The Home journey map (1366×1076). Its badges and name pills are painted into the artwork;
+ * The Home journey map (1530×753). Its badges and name pills are painted into the artwork;
  * live hotspots sit exactly on them.
  */
 const MOUNTAIN_MAP = {
-  image: '/illustrations/journey-map-v2.jpg',
-  /** Centre of each painted badge, in % of the artwork, following the path from the torii gate to the temple. */
+  image: '/illustrations/journey-map-v3.jpg',
+  /** Centre of each painted badge, in % of the 1530×753 artwork, following the path from the torii gates to the temple. */
   markers: {
-    1: { x: 12.5, y: 85.5 },
-    2: { x: 31.5, y: 79.3 },
-    3: { x: 54.5, y: 81.8 },
-    4: { x: 79.3, y: 70.3 },
-    5: { x: 65.4, y: 60.2 },
-    6: { x: 43.9, y: 54.8 },
-    7: { x: 53.8, y: 40.4 },
-    8: { x: 73.8, y: 36.7 },
-    9: { x: 88.7, y: 29.5 },
-    10: { x: 69.5, y: 18.8 },
+    1: { x: 15.03, y: 90.57 },
+    2: { x: 28.43, y: 81.94 },
+    3: { x: 45.23, y: 84.86 },
+    4: { x: 63.14, y: 70.92 },
+    5: { x: 52.48, y: 58.96 },
+    6: { x: 37.45, y: 52.72 },
+    7: { x: 43.53, y: 35.72 },
+    8: { x: 58.17, y: 31.47 },
+    9: { x: 68.56, y: 24.83 },
+    10: { x: 55.1, y: 12.88 },
   },
 };
 
@@ -108,15 +107,9 @@ export default function HomePage() {
   );
 
   return (
-    <div className="hm-page">
+    <div className={`hm-page ${view === 'list' ? 'is-list' : 'is-map'}`}>
       <section className={`hm-map-card ${view === 'list' ? 'is-list' : ''} ${travel ? 'is-leaving' : ''}`} aria-label="Your 10-level journey">
         {view === 'map' && heading}
-        {view === 'map' && (
-          <>
-            <img className="hm-ext is-left" src={MOUNTAIN_MAP.image} alt="" aria-hidden="true" draggable="false" />
-            <img className="hm-ext is-right" src={MOUNTAIN_MAP.image} alt="" aria-hidden="true" draggable="false" />
-          </>
-        )}
         {view === 'map' ? (
           <div className={`hm-stage ${travel ? (travel.calm ? 'is-fading' : 'is-flying') : ''}`}>
             <div
@@ -124,7 +117,6 @@ export default function HomePage() {
               style={travel ? { transformOrigin: `${travel.x}% ${travel.y}%` } : undefined}
             >
               <img className="hm-art" src={MOUNTAIN_MAP.image} alt="" draggable="false" />
-              <div className="hm-shade" aria-hidden="true" />
               {milestones.map((m) => (
                 <MapHotspot key={m.level} milestone={m} position={MOUNTAIN_MAP.markers[m.level]} onSelect={select} onHover={setHover} shaking={shaking === m.level} />
               ))}
@@ -142,6 +134,11 @@ export default function HomePage() {
             </div>
             {travel && <div className="hm-travel" aria-live="assertive">Travelling to Level {travel.level}…</div>}
           </div>
+        ) : null}
+        {view === 'map' ? (
+          <aside className="hm-float" aria-label="Side quests">
+            <SideQuests />
+          </aside>
         ) : (
           <div className="hm-listwrap">
             {heading}
@@ -150,11 +147,11 @@ export default function HomePage() {
         )}
       </section>
 
-      <aside className="hm-rail" aria-label="Streak and side quests">
-        <HomeStreak />
-        <JourneyProgressBar milestones={milestones} onSelect={select} compact />
-        <SideQuests />
-      </aside>
+      {view === 'list' && (
+        <aside className="hm-rail" aria-label="Side quests">
+          <SideQuests />
+        </aside>
+      )}
 
       {locked && (
         <LockedLevelModal milestone={locked} milestones={milestones} onClose={() => setLocked(null)} onGoToCurrent={goToCurrent} />

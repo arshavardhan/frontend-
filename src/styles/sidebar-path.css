@@ -1,0 +1,76 @@
+/* ---------- Sidebar · complete path of all ten levels ---------- */
+.tk-path { margin-top: 18px; display: grid; gap: 6px; }
+.tk-path__toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 12px 6px 20px; border: 0; border-radius: 10px; background: none;
+  font-size: 11.5px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: #8a94ab; cursor: pointer; }
+.tk-path__toggle:hover { background: #f1f6fd; color: var(--rd-ink); }
+.tk-path__count { padding: 2px 8px; border-radius: 999px; background: var(--rd-blue-soft); color: var(--rd-blue-2); font-size: 11px; letter-spacing: 0.02em; }
+.tk-path__toggle-chev { margin-left: auto; transition: transform 0.2s ease; transform: rotate(-90deg); }
+.tk-path.is-open .tk-path__toggle-chev { transform: none; }
+
+.tk-path__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; position: relative; }
+/* The trail that links the levels. */
+.tk-path__list::before { content: ""; position: absolute; left: 31px; top: 22px; bottom: 22px; width: 2px; border-radius: 2px; background: #e1e8f4; }
+.tk-path__item { position: relative; }
+.tk-path__row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 5px 10px 5px 10px;
+  border: 0; border-radius: 12px; background: transparent; text-align: left; color: var(--rd-ink); cursor: pointer; }
+.tk-path__row:hover { background: #f1f6fd; }
+.tk-path__badge { position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
+.tk-path__badge img { width: 44px; height: 44px; object-fit: contain; filter: drop-shadow(0 3px 5px rgba(13, 33, 71, 0.18)); }
+.tk-path__mark { position: absolute; right: -2px; bottom: -1px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; border: 2px solid #fff; color: #fff; }
+.tk-path__mark.is-done { background: #16a34a; }
+.tk-path__mark.is-locked { background: #7b869e; }
+.tk-path__text { min-width: 0; flex: 1; display: grid; gap: 1px; }
+.tk-path__text small { font-size: 11px; font-weight: 700; color: var(--rd-muted); letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-path__text strong { font-size: 14.5px; font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-path__bar { display: block; height: 5px; margin-top: 4px; border-radius: 5px; background: #dbe5f5; overflow: hidden; }
+.tk-path__bar span { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #1f8bff, #6fd2ff); }
+.tk-path__hint { font-size: 11.5px; font-weight: 600; color: #8a94ab; }
+.tk-path__chev { flex: none; color: #8a94ab; transition: transform 0.2s ease; }
+.tk-path__chev.is-open { transform: rotate(180deg); }
+
+.tk-path__item.is-locked .tk-path__badge img { filter: grayscale(0.85) opacity(0.55); }
+.tk-path__item.is-locked .tk-path__text strong { color: #6b7590; }
+.tk-path__item.is-current .tk-path__text small { color: var(--rd-blue-2); }
+/* The level on screen: tinted row with an accent bar. */
+.tk-path__item.is-viewing > .tk-path__row { background: var(--rd-blue-soft); }
+.tk-path__item.is-viewing > .tk-path__row::before { content: ""; position: absolute; left: -15px; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: var(--rd-blue); }
+.tk-path__item.is-viewing .tk-path__text strong { color: var(--rd-blue-2); }
+
+.tk-path__reason { margin: 2px 8px 8px 66px; padding: 8px 10px; border-radius: 10px; background: #f4f6fb; color: #46526e; font-size: 12.5px; line-height: 1.4; }
+.tk-path__sub { display: grid; gap: 2px; margin: 4px 0 8px 66px; }
+.tk-path__sub button { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: none; color: var(--rd-muted);
+  font-size: 13.5px; font-weight: 700; text-align: left; cursor: pointer; }
+.tk-path__sub button:hover { background: #f1f6fd; color: var(--rd-ink); }
+.tk-path__sub button.is-active { color: var(--rd-blue-2); background: #eef4fe; }
+
+/* Collapsed desktop rail: the path becomes a column of emblems. */
+.app-sidebar.tk-sidebar.is-collapsed .tk-path__toggle { justify-content: center; padding: 6px 0; }
+.app-sidebar.tk-sidebar.is-collapsed .tk-path__toggle-label,
+.app-sidebar.tk-sidebar.is-collapsed .tk-path__count { display: none; }
+.app-sidebar.tk-sidebar.is-collapsed .tk-path__toggle-chev { margin: 0; }
+.app-sidebar.tk-sidebar.is-collapsed .tk-path__text,
+.app-sidebar.tk-sidebar.is-collapsed .tk-path__list::before { display: none; }
+.app-sidebar.tk-sidebar.is-collapsed .tk-path__row { justify-content: center; padding: 4px 0; min-height: 48px; }
+.app-sidebar.tk-sidebar.is-collapsed .tk-path__item.is-viewing > .tk-path__row::before { left: -10px; }
+@media (max-width: 900px) {
+  .app-sidebar.tk-sidebar.mobile-visible .tk-path__toggle { justify-content: flex-start; padding: 6px 12px 6px 20px; }
+  .app-sidebar.tk-sidebar.mobile-visible .tk-path__toggle-label,
+  .app-sidebar.tk-sidebar.mobile-visible .tk-path__count { display: inline !important; }
+  .app-sidebar.tk-sidebar.mobile-visible .tk-path__toggle-chev { margin-left: auto; }
+  .app-sidebar.tk-sidebar.mobile-visible .tk-path__text { display: grid !important; }
+  .app-sidebar.tk-sidebar.mobile-visible .tk-path__list::before { display: block !important; }
+  .app-sidebar.tk-sidebar.mobile-visible .tk-path__row { justify-content: flex-start; padding: 5px 10px; }
+}
+
+/* Dark sidebar (DSA Dungeon). */
+.tk-sidebar.is-dark .tk-path__toggle { color: #7f8cb8; }
+.tk-sidebar.is-dark .tk-path__toggle:hover, .tk-sidebar.is-dark .tk-path__row:hover, .tk-sidebar.is-dark .tk-path__sub button:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+.tk-sidebar.is-dark .tk-path__count { background: rgba(47, 124, 246, 0.22); color: #7cb7ff; }
+.tk-sidebar.is-dark .tk-path__list::before { background: #1d2f63; }
+.tk-sidebar.is-dark .tk-path__row, .tk-sidebar.is-dark .tk-path__text strong { color: #e6ebff; }
+.tk-sidebar.is-dark .tk-path__text small, .tk-sidebar.is-dark .tk-path__hint { color: #9fb0e0; }
+.tk-sidebar.is-dark .tk-path__item.is-locked .tk-path__text strong { color: #8592bd; }
+.tk-sidebar.is-dark .tk-path__mark { border-color: #070d26; }
+.tk-sidebar.is-dark .tk-path__reason { background: rgba(255, 255, 255, 0.06); color: #c7d1f2; }
+
+@media (prefers-reduced-motion: reduce) { .tk-path__toggle-chev, .tk-path__chev { transition: none; } }

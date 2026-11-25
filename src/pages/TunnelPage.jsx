@@ -6,11 +6,18 @@ import useAsync from '../hooks/useAsync';
 import { ErrorState, LoadingState } from '../components/shared/States';
 import { ProgressBar } from '../components/shared/Progress';
 import { TUNNEL_PREVIEWS } from '../components/JourneyWidgets';
+import AiQuest from './AiQuestPage';
 
 const STATE_LABEL = { completed: 'Completed', in_progress: 'In progress', available: 'Available', locked: 'Locked' };
 
 /** Entry screen of one optional tunnel (`#/tunnel/dsa`, `#/tunnel/ai`), from `GET tunnels/overview`. */
 export default function TunnelPage() {
+  const { currentRoute } = useApp();
+  // The AI tunnel is a three-level quest (map + level pages); other tunnels keep this overview.
+  return currentRoute.path.split('/')[1] === 'ai' ? <AiQuest /> : <TunnelOverview />;
+}
+
+function TunnelOverview() {
   const { currentRoute, navigate } = useApp();
   const id = currentRoute.path.split('/')[1];
   const from = currentRoute.query.from === 'stage2' ? 'stage2' : 'home';
@@ -57,7 +64,7 @@ export default function TunnelPage() {
               <Lock size={22} />
               <div>
                 <strong>Finish onboarding to enter this tunnel</strong>
-                <span>Choose your Development path in Level 1. The tunnel opens as soon as your path is saved.</span>
+                <span>Finish Level 1: Discover. The tunnel opens as soon as you start the Developer course.</span>
               </div>
               <button type="button" className="tn-gate__btn" onClick={() => navigate('level/1')}><Compass size={17} /> Go to Level 1</button>
             </section>

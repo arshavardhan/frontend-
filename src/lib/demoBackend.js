@@ -2,12 +2,14 @@
  * Guest preview backend. When a visitor enters the guest workspace, every `/api/v1/*` call is
  * answered here, in the browser, with the same response shapes as the Teklozy API. Progress is
  * kept in localStorage so the whole journey can be walked through without a server:
- * Discover (Level 1) → choose the Development path → Stage 2 modules, lessons and tickets → tunnels.
+ * Discover (Level 1) → start the Developer course → Stage 2 modules, lessons and tickets → tunnels.
  *
  * Nothing here is sent anywhere. Real accounts never use this module.
  */
 
+import GENERATED from './generatedContent';
 import CURRICULUM from './curriculumData.js';
+import { demoLevelOverview } from './demoLevels.js';
 
 const KEY = 'teklozyDemoState';
 const VERSION = 3;
@@ -107,6 +109,12 @@ const COURSE = {
     ],
   },
 };
+/** Guest lessons that stand for a real Discover lesson with a reading file (by course lesson key). */
+const DEMO_LESSON_KEYS = {
+  'dev-m1-l1': 'dev-what-is-development', 'dev-m1-l2': 'dev-lifecycle',
+  'dev-m2-l1': 'dev-how-apps-work', 'dev-m2-l2': 'dev-backend',
+  'dev-m3-l1': 'dev-deployment', 'dev-m3-l2': 'dev-at-scale', 'dev-m4-l1': 'dev-roles',
+};
 const versionToPath = { 'cv-dev': 'software-development', 'cv-ai': 'ai-engineering' };
 /** Every module has three lessons: a video lesson, key notes and a quick quiz (placeholders in the preview). */
 const LESSONS_PER_MODULE = 3;
@@ -138,9 +146,19 @@ const TUNNELS = {
     project: { id: 'ai-document-assistant', title: 'Document Q&A Assistant', summary: 'Parse, search and answer over a policy library with page citations, abstention, controlled tools and an evaluation report.' },
     purpose: 'Build a document assistant step by step: Python foundations, evaluation, retrieval, cited answers, controlled tools and safe releases.',
     whenToEnter: 'Open any time. Development Backend modules BE01–BE02 make AI10 (FastAPI) easier; nothing here blocks the main course.',
+    // Same three levels as the backend's tunnels.registry.ts.
     levels: [
-      { id: 'foundations', title: 'Foundations', readiness: null, modules: range('AI', 1, 10) },
-      { id: 'advanced', title: 'Advanced', readiness: 'Complete AI10 (FastAPI, streaming and tracing) to open the advanced missions.', modules: range('AI', 11, 20) },
+      { id: 'ai-foundations', title: 'AI Foundations', readiness: null, modules: range('AI', 1, 7),
+        summary: 'Data, task framing, tokens and prompts, then search and cited answers over documents.',
+        goal: 'Answer questions over a document library with citations, and abstain when the evidence is missing.' },
+      { id: 'genai-applications', title: 'GenAI Applications', modules: range('AI', 8, 14),
+        readiness: 'Builds on Level 1: AI07 (RAG) opens AI08 and AI10, and AI04 opens AI09.',
+        summary: 'Controlled tools, evaluation, a streaming API and production-grade retrieval.',
+        goal: 'Serve the document assistant as an evaluated, traced API with hybrid, permission-aware retrieval.' },
+      { id: 'agentic-ai', title: 'Agentic AI', modules: range('AI', 15, 20),
+        readiness: 'Builds on Level 2: AI08, AI10, AI13 and AI14 open the agent modules.',
+        summary: 'Bounded agents, memory and MCP tools, injection defences and safe releases.',
+        goal: 'Run a bounded agent safely and release it with evaluation, budgets and rollback.' },
     ],
   },
 };
@@ -156,10 +174,10 @@ function batchModules(batchId) {
 
 function stageModules(s) {
   const base = [
-    ['welcome', 'Welcome to Teklozy', 'Get familiar with the platform and your journey', 6, 'orientation', s.welcomeDone],
-    ['developer-profile', 'Set Up Your Developer Profile', 'Create your profile and personalise your path', 8, 'profile_setup', Boolean(s.publicName)],
-    ['explore-paths', 'Explore the Learning Paths', 'Understand the 10-level journey and key outcomes', 7, 'path_exploration', Object.keys(s.lessonsDone).length > 0],
-    ['plan-career', 'Plan Your Tech Career', 'Set your goals and unlock the next level', 10, 'path_finalization', Boolean(s.finalized)],
+    ['welcome', 'Welcome to Teklozy', 'Read the short guide to the Developer course and how it works', 6, 'orientation', s.welcomeDone],
+    ['developer-profile', 'Set Up Your Developer Profile', 'Add the public name other learners see', 8, 'profile_setup', Boolean(s.publicName)],
+    ['explore-paths', 'Explore How Software Is Built', 'Work through the Discover lessons and knowledge checks', 7, 'path_exploration', Object.keys(s.lessonsDone).length > 0],
+    ['plan-career', 'Start the Developer Course', 'Open Level 2: Learn and begin the Stage 2 modules', 10, 'path_finalization', Boolean(s.finalized)],
   ];
   let open = true;
   const modules = base.map(([key, title, description, estimatedMinutes, completionRule, done], i) => {
@@ -206,7 +224,7 @@ function course(s, pathId) {
   });
   const completedModules = modules.filter((m) => m.isCompleted).length;
   return {
-    id: c.id, title: pathId === 'ai-engineering' ? 'AI Path' : 'Development Path', description: c.description, objectives: c.objectives,
+    id: c.id, title: pathId === 'ai-engineering' ? 'AI Tunnel: Discover' : 'Developer course: Discover', description: c.description, objectives: c.objectives,
     estimatedMinutes: c.modules.reduce((n, m) => n + m[3], 0), difficulty: 'foundation',
     enrollmentId: enrolled ? `demo-enr-${pathId}` : null, enrollmentState: enrolled ? 'enrolled' : null,
     totalModules: modules.length, completedModules, percent: Math.round((completedModules * 100) / modules.length), modules,
@@ -247,11 +265,12 @@ function journeyLevels(s) {
     let state = 'locked';
     if (number === 1) state = l1 ? 'completed' : 'available';
     else if (number === 2) state = s2Complete(s) ? 'completed' : 'available';
-    else if (number === 3 && s2Complete(s)) state = 'upcoming';
+    // Content review: Level 3 is open for checking its content too.
+    else if (number === 3) state = 'available';
     return {
       number, title, state, courseVersionId: null, rewardXp: number === 1 ? 25 : number === 2 ? 50 : 0,
       badge: number === 1 ? 'Discover' : number === 2 ? 'Foundations' : null, estimatedMinutes: 40,
-      description: number === 1 ? 'Start your journey in tech. Explore the platform, set up your path, and build a strong foundation for what\'s ahead.' : '',
+      description: number === 1 ? 'Start the Developer course: get to know Teklozy, set up your profile and explore how software is designed, built and deployed.' : '',
     };
   });
 }
@@ -324,10 +343,11 @@ function moduleItems(s, batchId, slot) {
     const minutes = authored ? authored.lesson.minutes[part] : null;
     return {
       itemId: `${c.id}:${part}`, kind: part, conceptId: c.id,
-      title: part === 'guided' ? `Guided problem: ${(authored?.lesson.guided?.title ?? c.guidedBrief ?? c.title).replace(/^Workplace simulation: /, '')}` : c.title,
+      title: part === 'guided' ? `Guided problem: ${(authored?.lesson.guided?.title ?? c.title).replace(/^Workplace simulation: /, '')}` : c.title,
       minutes, format: 'reading', status: published ? 'published' : 'awaiting_content',
       media: authored && part === 'lesson' ? { visual: authored.media.visual.status, video: authored.media.video.status } : null,
-      state: !published ? 'awaiting_content' : s.s2Done[partKey(k, part)] ? 'completed' : 'available',
+      state: !published ? (part === 'lesson' && GENERATED.previews?.[c.id] ? 'preview' : 'awaiting_content')
+        : s.s2Done[partKey(k, part)] ? 'completed' : 'available',
     };
   }));
   const tickets = slot.concepts.map((c) => {
@@ -335,7 +355,7 @@ function moduleItems(s, batchId, slot) {
     const k = sKey(batchId, c.id);
     return {
       itemId: `${c.id}:challenge`, kind: 'challenge', conceptId: c.id,
-      title: authored ? `Ticket: ${authored.challenge.title}` : `Ticket: ${c.independentBrief ?? c.title}`,
+      title: authored ? `Ticket: ${authored.challenge.title}` : `Challenge: ${c.title}`,
       moduleId: authored?.challenge.moduleId ?? slot.id, challengeId: authored?.challenge.challengeId ?? null,
       workspace: { type: authored?.challenge.workspace ?? 'written', tools: [] }, status: published ? 'published' : 'awaiting_content',
       state: !published ? 'awaiting_content' : s.s2Passed[k] ? 'completed' : (s.attempts[k] ?? []).length ? 'in_progress' : 'available',
@@ -387,6 +407,15 @@ function lessonPart(s, batchId, conceptId, part) {
     title: concept.title, kind: part, position: { index: index + 1, of: items.length },
     previous: neighbour(index - 1), next: neighbour(index + 1) ?? { itemId: `${slot.concepts[0].id}:challenge`, kind: 'challenge', title: 'Module ticket' },
   };
+  const preview = part === 'lesson' && (!authored || !isPublished(slot)) ? GENERATED.previews?.[conceptId] : null;
+  if (preview) {
+    // A Level 3 concept with a published reading but no exercises yet (backend: placeholderLesson).
+    return {
+      ...base, title: preview.title, status: 'preview', minutes: null, completed: false, guided: null,
+      reading: { title: preview.title, intro: preview.intro, blocks: preview.blocks, outline: preview.outline },
+      formats: preview.formats, tabs: { about: null, takeaways: [], resources: [], notes: null },
+    };
+  }
   if (!authored || !isPublished(slot)) {
     return {
       ...base, status: 'awaiting_content', minutes: null, completed: false,
@@ -408,8 +437,11 @@ function lessonPart(s, batchId, conceptId, part) {
     ].filter((x) => x.body),
     example: l.example, issues: l.issues,
   } : { guided: l.guided };
+  const reading = GENERATED.readings?.[`${conceptId}:${part}`] ?? null;
   return {
     ...base, status: 'published', version: authored.version, minutes: part === 'lesson' ? l.minutes.lesson : l.minutes.guided,
+    reading: reading ? { title: reading.title, intro: reading.intro, blocks: reading.blocks, outline: reading.outline } : null,
+    formats: reading?.formats ?? { read: true, visual: null, watch: null },
     completed: Boolean(s.s2Done[partKey(sKey(batchId, conceptId), part)]),
     media: { text: { status: 'published' }, visual: authored.media.visual, video: authored.media.video },
     ...body,
@@ -531,6 +563,7 @@ function route(method, path, q, body, s) {
     case 'journey': return dashboard(s).journey;
     case 'journey/enrollment': s.exploring = body.pathwayId; return { ok: true };
     case 'journey/stage-modules': return stageModules(s);
+    case 'journey/welcome-guide': return { moduleKey: 'welcome', stageNumber: 1, pages: GENERATED.guide ?? [] };
     case 'journey/stage-modules/complete': {
       if (body.moduleKey !== 'welcome') throw fail(409, 'COMPLETED_BY_ACTION', 'This module completes when you do its action.');
       if (!s.welcomeDone) { s.welcomeDone = true; award(s, 25, 'LevelModuleCompleted'); }
@@ -552,7 +585,14 @@ function route(method, path, q, body, s) {
       const pathId = versionToPath[q.versionId] ?? lessonOwner(q.lessonId ?? '');
       const { i } = parseLesson(q.lessonId);
       const [title, description, lessonTitle] = COURSE[pathId].modules[i] ?? [];
+      // Lessons with a reading file in the backend's content/ folder (see DEMO_LESSON_KEYS).
+      const authored = GENERATED.lessons?.[DEMO_LESSON_KEYS[q.lessonId]] ?? null;
+      const body = `${description}\n\nRead through the visual lesson, then write a short reflection in Notes to complete it.`;
       return {
+        reading: authored ?? {
+          title: lessonTitle, intro: null, outline: [], formats: { read: true, visual: null, watch: null },
+          blocks: body.split(/\n{2,}/).map((p) => ({ type: 'paragraph', content: [{ t: 'text', v: p }] })),
+        },
         lesson: { id: q.lessonId, title: lessonTitle, kind: 'reading', objectives: [description], estimated_minutes: 6, required: true },
         resources: [{ id: 'r1', kind: 'text', title, body: `${description}\n\nRead through the visual lesson, then write a short reflection in Notes to complete it.`, url: null }],
         structuredContent: { format: i < 2 ? 'visual' : 'reading' },
@@ -607,6 +647,18 @@ function route(method, path, q, body, s) {
       if (!s.s2Enrolled) { s.s2Enrolled = true; award(s, 0, 'Stage2Enrolled'); }
       return { enrolled: true, batch: { id: 'development-basics', title: 'Development Basics' } };
     case 'stage2/overview': return stage2Overview(s);
+    case 'levels/overview': {
+      const n = Number(q.number);
+      if (!Number.isInteger(n) || n < 1 || n > 10) throw fail(400, 'INVALID_INPUT', 'Level number must be between 1 and 10.');
+      return demoLevelOverview(n, {
+        stageModules: () => stageModules(s),
+        stage2Enrolled: () => Boolean(s.s2Enrolled),
+        curriculum: (batchId) => curriculum(s, batchId),
+        journeyLevel: (number) => journeyLevels(s).find((l) => l.number === number),
+        projects: () => [],
+        competitions: () => [],
+      });
+    }
     case 'stage2/progress': return progress(s, q.batchId ?? 'development-basics');
     case 'stage2/curriculum': {
       const mods = curriculum(s, q.batchId ?? 'development-basics');
@@ -681,11 +733,14 @@ function route(method, path, q, body, s) {
       const cur = curriculum(s, t.batchId);
       return {
         ...tunnelSummary(t), open, ...(open ? {} : { reason: 'ONBOARDING_REQUIRED' }), legacy: null,
-        levels: t.levels.map((l) => ({ ...l, modules: l.modules.map((id) => {
-          const slot = slotOf(t.batchId, id);
-          return { id, code: slot?.code ?? id, title: slot?.title ?? id, teaches: slot?.concepts[0]?.guidedBrief ?? null, independentProblem: slot?.concepts[0]?.independentBrief ?? null,
-            prerequisites: slot?.prerequisites ?? [], relatedDevelopment: [], status: slot && isPublished(slot) ? 'published' : 'awaiting_content', state: cur.find((m) => m.id === id)?.state };
-        }) })),
+        levels: t.levels.map((l, i) => {
+          const modules = l.modules.map((id) => {
+            const slot = slotOf(t.batchId, id);
+            return { id, code: slot?.code ?? id, title: slot?.title ?? id, teaches: slot?.concepts[0]?.guidedBrief ?? null, independentProblem: slot?.concepts[0]?.independentBrief ?? null,
+              prerequisites: slot?.prerequisites ?? [], relatedDevelopment: [], status: slot && isPublished(slot) ? 'published' : 'awaiting_content', state: cur.find((m) => m.id === id)?.state };
+          });
+          return { ...l, number: i + 1, ...levelProgress(modules), modules };
+        }),
       };
     }
 
@@ -694,6 +749,18 @@ function route(method, path, q, body, s) {
       if (get) return {};
       return { ok: true };
   }
+}
+
+/** Same as the backend's levelProgress in tunnels.service.ts. */
+function levelProgress(modules) {
+  const total = modules.length;
+  const completed = modules.filter((m) => m.state === 'completed').length;
+  const state = total > 0 && completed === total ? 'completed'
+    : modules.some((m) => m.state === 'completed' || m.state === 'in_progress') ? 'in_progress'
+    : modules.every((m) => m.status === 'awaiting_content') ? 'awaiting_content'
+    : modules.some((m) => m.state === 'available') ? 'available' : 'locked';
+  return { modulesTotal: total, modulesCompleted: completed, modulesPublished: modules.filter((m) => m.status === 'published').length,
+    percent: total ? Math.floor((completed * 100) / total) : 0, state };
 }
 
 function tunnelSummary(t) {

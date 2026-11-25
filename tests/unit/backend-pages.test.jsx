@@ -41,7 +41,7 @@ it('replaces challenge loading with a retryable error and loads real results aft
   expect((await screen.findByRole('alert')).textContent).toContain('Backend unavailable');
   expect(screen.queryByText(/loading challenges/i)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  expect(await screen.findByText('No challenges for this path yet.')).toBeTruthy();
+  expect(await screen.findByText('No challenges yet.')).toBeTruthy();
 });
 
 it('opens CodeLab from the left sidebar button', () => {

@@ -4,7 +4,7 @@ import {
 
 /** The 10-level career journey, in the order of the reference design. */
 export const LEVELS = [
-  { level: 1, name: 'Discover', short: 'Discover', icon: Compass, desc: 'Explore both career paths, set up your profile and choose the direction you want to grow in.' },
+  { level: 1, name: 'Discover', short: 'Discover', icon: Compass, desc: 'Meet the Developer course, set up your profile and explore how software is built.' },
   { level: 2, name: 'Learn Basics', short: 'Learn', icon: Layers, desc: 'Development Basics or AI Basics, with hands-on tickets and labs.' },
   { level: 3, name: 'Learn Advanced', short: 'Advanced', icon: Code2, desc: 'Deep-dive into architecture, systems design and performance.' },
   { level: 4, name: 'Start Building', short: 'Build', icon: CloudUpload, desc: 'Build real-world projects with a professional engineering workflow.' },
@@ -46,8 +46,8 @@ export function xpProgress(gamification) {
 }
 
 const BACKEND_STATE_REASON = {
-  enrollment_required: 'Explore a career path to open this level.',
-  finalization_required: 'Choose your career path to open this level.',
+  enrollment_required: 'Start Level 1: Discover to open this level.',
+  finalization_required: 'Finish Level 1: Discover to open this level.',
   upcoming: 'This level is being prepared and will open soon.',
 };
 

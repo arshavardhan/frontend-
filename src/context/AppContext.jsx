@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { parseRoute, navigate as routerNavigate } from '../router';
 import { api, auth, ApiError, errorMessage } from '../lib/api';
 import { resetDemo } from '../lib/demoBackend';
+import { resetLevelOverviews } from '../hooks/useLevelOverview';
 import { toPath, LEVEL_NAMES } from '../lib/pathVisuals';
 import { Code2, Sparkles } from 'lucide-react';
 
@@ -203,6 +204,7 @@ export function AppProvider({ children }) {
     const wasGuest = localStorage.getItem('teklozyGuestSession') === 'true';
     localStorage.removeItem('teklozyGuestSession');
     if (wasGuest) resetDemo();
+    resetLevelOverviews();
     localStorage.removeItem('teklozyUserId');
     localStorage.removeItem('teklozyUserName');
     localStorage.removeItem('teklozyUserEmail');
@@ -236,7 +238,7 @@ export function AppProvider({ children }) {
     [refresh, loadSession, triggerToast],
   );
 
-  /** Development is the one career path (AI lives on as an optional tunnel). */
+  /** Development is the one Developer course (AI lives on as an optional tunnel). */
   const MAIN_PATH = 'software-development';
   const effectivePaths = useMemo(() => {
     const list = paths && paths.length > 0 ? paths : DEFAULT_PATHS;
@@ -254,7 +256,7 @@ export function AppProvider({ children }) {
     [effectivePaths, finalizedId, exploringId],
   );
 
-  /** Opens a path's Discover content (exploring both paths is allowed before finalizing). */
+  /** Enrols the learner in the Developer course's Discover content. */
   const explorePath = useCallback(
     async (pathwayId) => {
       setExploringId(pathwayId);
@@ -266,7 +268,7 @@ export function AppProvider({ children }) {
     [],
   );
   const finalizePath = useCallback(
-    (pathwayId) => run(() => api.post('careers/finalize', { pathwayId, confirm: true }), 'Career path saved. Your 48-hour switch window has started.'),
+    (pathwayId) => run(() => api.post('careers/finalize', { pathwayId, confirm: true }), 'Your Developer course has started. Level 2: Learn is open.'),
     [run],
   );
   const switchPath = useCallback(

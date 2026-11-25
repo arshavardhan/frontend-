@@ -41,3 +41,13 @@ export function navigate(path, query = {}, replace = false) {
     window.location.hash = targetHash;
   }
 }
+
+/**
+ * Old path-selection links (#/discover, #/path/<id>) now open the one Developer course.
+ * The AI course lives on as the optional AI Tunnel.
+ */
+export function legacyRedirect(path) {
+  if (path === 'discover') return 'level/1/path';
+  if (path.startsWith('path/')) return path.startsWith('path/ai') ? 'tunnel/ai' : 'level/1/path';
+  return null;
+}

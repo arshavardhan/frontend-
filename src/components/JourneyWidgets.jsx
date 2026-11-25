@@ -82,7 +82,7 @@ export function HomeStreak() {
 }
 
 function questStatus(tunnel) {
-  if (tunnel.open === false) return { locked: true, text: 'Choose your Development path to unlock.' };
+  if (tunnel.open === false) return { locked: true, text: 'Finish Level 1: Discover to unlock.' };
   if (tunnel.progress) {
     const done = tunnel.progress.modulesCompleted ?? 0;
     const total = tunnel.progress.modulesTotal ?? tunnel.modulesTotal ?? 0;
@@ -121,7 +121,7 @@ export function SideQuests({ from }) {
                   {status.locked ? <><Lock size={15} /> View quest</> : <>Enter Quest <ArrowRight size={16} /></>}
                 </button>
               </div>
-              <img className="sq-quest__art" src={`/illustrations/quest-${tunnel.id}.png`} alt="" />
+              <img className="sq-quest__art" src={tunnel.id === 'ai' ? '/illustrations/ai-tunnel-portal.webp' : `/illustrations/quest-${tunnel.id}.png`} alt="" />
             </article>
           );
         })}

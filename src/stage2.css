@@ -148,3 +148,11 @@
 .challenge-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 13px; color: #475569; }
 .challenge-card-footer > span { display: inline-flex; align-items: center; gap: 4px; }
 .generic-workspace-page > .btn-outline-small { margin-top: 16px; width: auto; display: inline-flex; align-items: center; gap: 6px; }
+/* Profile: what to do next in Discover. */
+.profile-next { margin-top: 20px; padding: 20px 22px; border: 1px solid #d8e3f5; border-radius: 16px; background: #fff; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.profile-next__head { flex: 1 1 320px; min-width: 0; }
+.profile-next__head h2 { margin: 4px 0 6px; font-size: 20px; color: #0b1a38; }
+.profile-next__head p { margin: 0; color: #4a5672; }
+.profile-next__actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.profile-next__actions .btn-level-primary { width: auto; }
+@media (max-width: 640px) { .profile-next { padding: 16px; } .profile-next__actions > * { flex: 1 1 100%; justify-content: center; } }

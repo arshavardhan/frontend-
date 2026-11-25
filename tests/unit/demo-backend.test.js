@@ -45,4 +45,26 @@ describe('guest preview backend', () => {
     expect((await get('tunnels')).items.every((t) => t.open)).toBe(true);
     await expect(post('stage2/labs', {})).rejects.toMatchObject({ code: 'LABS_UNAVAILABLE' });
   });
+
+  it('answers the shared level overview for every level, with real guest progress', async () => {
+    const one = await demoRequest('GET', 'levels/overview', { number: 1 });
+    expect(one.modules).toHaveLength(4);
+    expect(one.nextAction).toMatchObject({ kind: 'start', target: { type: 'stage-module', key: 'welcome' } });
+    const two = await demoRequest('GET', 'levels/overview', { number: 2 });
+    expect(two.level.theme).toBe('azure');
+    expect(two.modules).toHaveLength(40);
+    // Content review: every batch is open in the guest preview, so no enrol step is needed.
+    expect(two.access.unlocked).toBe(true);
+    expect(two.modules.filter((m) => m.state === 'locked')).toEqual([]);
+    await demoRequest('POST', 'stage2/enrollment', {}, {});
+    const enrolled = await demoRequest('GET', 'levels/overview', { number: 2 });
+    expect(enrolled.access.enrolled).toBe(true);
+    expect(enrolled.modules.filter((m) => m.isNext)).toHaveLength(1);
+    const three = await demoRequest('GET', 'levels/overview', { number: 3 });
+    expect(three.level.theme).toBe('gold');
+    const seven = await demoRequest('GET', 'levels/overview', { number: 7 });
+    expect(seven.access.state).toBe('in_preparation');
+    expect(seven.modules.every((m) => m.state === 'upcoming')).toBe(true);
+    await expect(demoRequest('GET', 'levels/overview', { number: 11 })).rejects.toMatchObject({ status: 400 });
+  });
 });

@@ -9,7 +9,7 @@ const NOTICE_TEXT = {
   Stage2Enrolled: 'You joined your Stage 2 batch',
   AssessmentEvaluated: 'Your knowledge check was graded',
   DiscoveryChallengeEvaluated: 'Your challenge was graded',
-  CareerPathFinalized: 'Your career path is saved',
+  CareerPathFinalized: 'Your Developer course has started',
 };
 const noticeText = (type) => NOTICE_TEXT[type] || type.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[._]/g, ' ');
 import { Menu, X, ChevronRight, ChevronDown, Flame, Zap, Bell, Settings, LogOut, BookOpen, Sparkles } from 'lucide-react';
@@ -20,7 +20,6 @@ export default function Topbar() {
     navigate,
     displayName,
     xp,
-    selectedPath,
     gamification,
     dashboard,
     currentLevel,
@@ -73,26 +72,18 @@ export default function Topbar() {
     if (path === 'home') {
       return [{ label: 'Dashboard', route: 'home' }, { label: 'Career Journey', active: true }];
     }
-    if (path === 'discover') {
+    if (path === 'level/1/guide') {
       return [
         { label: 'Home', route: 'home' },
         { label: 'Level 1: Discover', route: 'level/1' },
-        { label: 'Career Path Selection', active: true }
-      ];
-    }
-    if (path.startsWith('path/')) {
-      const pathName = selectedPath ? selectedPath.name + ' Path' : 'Career Path';
-      return [
-        { label: 'Home', route: 'home' },
-        { label: 'Level 1: Discover', route: 'discover' },
-        { label: pathName, active: true }
+        { label: 'Welcome guide', active: true }
       ];
     }
     if (path === 'lesson') {
       return [
         { label: 'Home', route: 'home' },
         { label: 'Level 1: Discover', route: 'level/1' },
-        { label: 'Course', route: query.path ? `path/${query.path}` : 'discover' },
+        { label: 'Developer course', route: 'level/1/path' },
         { label: 'Lesson', active: true }
       ];
     }
@@ -119,23 +110,26 @@ export default function Topbar() {
     }
     if (path.startsWith('tunnel/')) {
       const from = query.from === 'stage2' ? { label: 'Stage 2', route: 'stage2' } : { label: 'Home', route: 'home' };
-      return [from, { label: path === 'tunnel/ai' ? 'AI Tunnel' : path === 'tunnel/dsa' ? 'DSA Tunnel' : 'Side quest', active: true }];
+      const aiLevel = path.match(/^tunnel\/ai\/level\/(\d)(?:\/module\/([A-Za-z0-9-]+))?$/);
+      if (aiLevel?.[2]) return [from, { label: 'AI Quest', route: 'tunnel/ai' }, { label: `Level ${aiLevel[1]}`, route: `tunnel/ai/level/${aiLevel[1]}` }, { label: aiLevel[2].replace(/^AI(\d+)$/, 'AI-$1'), active: true }];
+      if (aiLevel) return [from, { label: 'AI Quest', route: 'tunnel/ai' }, { label: `Level ${aiLevel[1]}`, active: true }];
+      return [from, { label: path === 'tunnel/ai' ? 'AI Quest' : path === 'tunnel/dsa' ? 'DSA Tunnel' : 'Side quest', active: true }];
     }
     if (path === 'stage2/module' || path === 'stage2/lesson') {
       const parent = query.tunnel
-        ? { label: query.tunnel === 'ai' ? 'AI Tunnel' : 'DSA Tunnel', route: `tunnel/${query.tunnel}` }
+        ? { label: query.tunnel === 'ai' ? 'AI Quest' : 'DSA Tunnel', route: `tunnel/${query.tunnel}` }
         : { label: 'Stage 2', route: 'stage2' };
       return [{ label: 'Home', route: 'home' }, parent, { label: query.module || 'Module', active: true }];
     }
-    if (path === 'stage2/overview') {
-      return [{ label: 'Home', route: 'home' }, { label: 'Level 2', route: 'stage2' }, { label: 'Learning Path', active: true }];
-    }
-    if (/^level\/\d+\/path$/.test(path)) {
-      const n = Number(path.split('/')[1]);
+    if (path === 'stage2/overview' || /^level\/\d+\/path$/.test(path)) {
+      const n = path === 'stage2/overview' ? 2 : Number(path.split('/')[1]);
+      const SECTION = { practice: 'Practice', projects: 'Projects', tools: 'Tools', competition: 'Competition' };
+      const section = SECTION[query.section];
       return [
         { label: 'Home', route: 'home' },
         { label: `Level ${n}: ${milestones[n - 1]?.name ?? 'Milestone'}`, route: `level/${n}` },
-        { label: 'Learning Path', active: true }
+        section ? { label: 'Learning Path', route: `level/${n}/path` } : { label: 'Learning Path', active: true },
+        ...(section ? [{ label: section, active: true }] : []),
       ];
     }
     if (path.startsWith('level/')) {

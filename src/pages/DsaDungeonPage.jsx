@@ -6,7 +6,6 @@ import useAsync from '../hooks/useAsync';
 import { ErrorState, LoadingState } from '../components/shared/States';
 import { RewardTiles } from '../components/dsa/DsaParts';
 
-const SHEET_URL = 'https://takeuforward.org/interviews/strivers-sde-sheet-top-coding-interview-problems/';
 
 /**
  * The painted map (/illustrations/dsa/dungeon-map.jpg, 1211×872) already names the backend's ten
@@ -18,7 +17,6 @@ const DOORS = [
   [51.2, 13.58, 12.63, 14.06], [78.78, 5.8, 14.04, 17.71],
 ];
 const BACK = [2.64, 2.75, 3.3, 3.21];
-const TILES = { striver: [2.56, 24.77, 9.0, 10.44], practise: [12.55, 24.77, 8.92, 10.44], blitz: [22.46, 24.77, 8.92, 10.44] };
 
 const box = ([left, top, width, height]) => ({ left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` });
 
@@ -47,9 +45,6 @@ export default function DsaDungeonPage() {
           {/* a mirrored floor continues the scene when the screen is taller than the artwork */}
           <img className="dsa-map__ext is-bottom" src="/illustrations/dsa/dungeon-map.jpg" alt="" aria-hidden="true" draggable="false" />
           <Hotspot rect={BACK} label="Back to Home" onClick={() => navigate('home')} className="is-round" />
-          <Hotspot rect={TILES.striver} label="Learn with Striver: open the Striver SDE Sheet" href={SHEET_URL} />
-          <Hotspot rect={TILES.practise} label="Practise Problems" onClick={() => openChapter(d?.chapters.find((c) => c.id === current))} disabled={!d} />
-          <Hotspot rect={TILES.blitz} label="Test with Blitz80 (under development)" title="Under development" disabled className="is-soon" />
           {DOORS.map((rect, i) => {
             const c = d?.chapters[i];
             return (

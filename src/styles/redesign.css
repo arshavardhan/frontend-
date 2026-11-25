@@ -865,8 +865,18 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--rd-font); }
 .tk-promo strong { font-size: 18px; }
 .tk-promo p { font-size: 13px; }
 .tk-promo__btn { padding: 9px 16px; font-size: 14px; }
+/* Section headings of the sidebar ("Menu", "Your level"). */
+.tk-navhead { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 0 20px; font-size: 11.5px; font-weight: 800;
+  letter-spacing: 0.09em; text-transform: uppercase; color: #8a94ab; }
+.tk-navhead + .sidebar-nav-list + .tk-navhead { margin-top: 18px; }
+.tk-navhead__pill { padding: 2px 8px; border-radius: 999px; background: var(--rd-blue-soft); color: var(--rd-blue-2); letter-spacing: 0.02em; text-transform: none; font-size: 11px; }
+.app-sidebar.tk-sidebar.is-collapsed .tk-navhead { height: 1px; margin: 4px 8px 10px; padding: 0; font-size: 0; overflow: hidden; background: #e3e8f2; }
+.app-sidebar.tk-sidebar.is-collapsed .tk-navhead + .sidebar-nav-list + .tk-navhead { margin-top: 14px; }
 @media (max-height: 860px) and (min-width: 901px) {
   .tk-promo { display: none; }
+  .tk-sidebar .sidebar-nav-btn { height: 42px; font-size: 17px; }
+  .tk-navhead { margin-bottom: 6px; }
+  .tk-navhead + .sidebar-nav-list + .tk-navhead { margin-top: 12px; }
   .tk-crest { width: 150px; }
   .tk-crest__text strong { font-size: 21px; }
   .tk-crest__text > span:not(.tk-crest__bar) { font-size: 12.5px; }
@@ -1301,7 +1311,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--rd-font); }
   .hm-map-card:not(.is-list) .hm-stage { z-index: 1; left: 50%; transform: translate(-50%, -50%); }
   /* soft wash of the artwork far from the map, so wide screens never show a blank edge */
   .hm-map-card:not(.is-list)::before { content: ''; position: absolute; inset: -40px; z-index: 0; pointer-events: none;
-    background: url('/illustrations/journey-map-v2.jpg') center / cover no-repeat; filter: blur(30px) saturate(1.1) brightness(1.04); transform: scale(1.1); }
+    background: url('/illustrations/journey-map-v3.jpg') center / cover no-repeat; filter: blur(30px) saturate(1.1) brightness(1.04); transform: scale(1.1); }
   .hm-map-card:not(.is-list) .hm-ext { display: block; z-index: 0; object-fit: fill; pointer-events: none; user-select: none; }
   /* only the strip next to the seam shows, so no badge is ever duplicated */
   .hm-map-card:not(.is-list) .hm-ext.is-left { left: calc(50% - var(--hm-w) * 1.5 + 1px); transform: translateY(-50%) scaleX(-1);
@@ -1352,3 +1362,76 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--rd-font); }
 @media (max-width: 1180px) { .lp-page .s2-hero__copy { max-width: none; } }
 .lp-page .s2-cta { white-space: nowrap; }
 @media (max-width: 1500px) { .lp-page .s2-cta { height: 52px; padding: 0 24px; gap: 12px; font-size: 19px; } }
+
+/* A locked level opened from the stage path: a preview with what unlocks it. */
+.st-lockline { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 10px; padding: 9px 12px; border-radius: 12px; background: #fff6e0; border: 1px solid #ffe2a0; color: #7a5300; font-size: 13px; line-height: 1.4; }
+.st-lockline svg { flex: none; margin-top: 2px; }
+
+/* ---------- Home: the map is the whole page; side quests float over it ---------- */
+/* Artwork: journey-map-v3.jpg, 1530×753. Hotspots are sized to its painted badges. */
+.hm-page .hm-stage { aspect-ratio: 1530 / 753; }
+.hm-page .hm-hot { width: 4.6%; height: 9.4%; }
+.hm-float { position: relative; z-index: 5; }
+.hm-float .sq-card { background: transparent; border: 0; box-shadow: none; padding: 0; }
+.hm-float .rail-card__head { display: inline-flex; align-items: center; gap: 14px; width: auto; margin: 0 0 12px; padding: 8px 10px 8px 18px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 6px 18px rgba(18, 44, 92, 0.16); }
+.hm-float .rail-card__head h2 { font-size: 17px; margin: 0; }
+.hm-float .sq-list { display: grid; gap: 14px; }
+.hm-float .sq-quest { grid-template-columns: minmax(0, 1fr) 92px; min-height: 0; padding: 16px 14px 16px 18px; border-radius: 18px; gap: 12px;
+  box-shadow: 0 18px 36px rgba(8, 24, 70, 0.34); }
+.hm-float .sq-quest h3 { font-size: 18px; }
+.hm-float .sq-quest h3 span { font-size: 14px; }
+.hm-float .sq-quest p { font-size: 13px; margin: 6px 0 10px; }
+.hm-float .sq-quest__btn { font-size: 14px; padding: 7px 14px; }
+.hm-float .sq-quest__art { width: 92px; height: 92px; border-radius: 14px; }
+.hm-map-card.is-leaving .hm-float { transition: opacity 0.35s ease; opacity: 0; }
+@media (min-width: 1181px) {
+  .hm-page.is-map { display: block; padding: 0; height: calc(100vh - var(--topbar-height)); min-height: 480px; --hm-map-h: calc(100vh - var(--topbar-height)); }
+  .hm-page.is-map .hm-map-card { height: 100%; min-height: 480px; border-radius: 0; box-shadow: none; --hm-f: clamp(300px, 21vw, 370px); background: #bbd9f3;
+    /* fills the width where it can; narrow enough that Start Building (the badge beside them) clears the quests;
+       never cropped at the bottom (Discover) and at most 8% at the top (the temple roof) */
+    --hm-w: min(max(100cqw, calc(100cqh * 1530 / 753)), calc((100cqw - var(--hm-f)) / 0.69), calc(100cqh / 0.92 * 1530 / 753));
+    --hm-h: calc(var(--hm-w) * 753 / 1530);
+    --hm-top: max(calc(100cqh - var(--hm-h)), calc(var(--hm-h) * -0.08));
+  }
+  /* the heading sits in the painting's own sky, so it moves with the map */
+  .hm-page.is-map .hm-map-card > .hm-heading { top: max(18px, calc(var(--hm-top) + var(--hm-h) * 0.045)); left: calc(var(--hm-w) * 0.033); max-width: calc(var(--hm-w) * 0.36); }
+  /* type scales with the painting so the heading always fits its sky */
+  .hm-page.is-map .hm-kicker { font-size: max(10px, calc(var(--hm-w) * 0.0118)); }
+  .hm-page.is-map .hm-heading h1 { font-size: max(24px, calc(var(--hm-w) * 0.0366)); }
+  .hm-page.is-map .hm-heading p { font-size: max(12px, calc(var(--hm-w) * 0.0145)); max-width: calc(var(--hm-w) * 0.31); }
+  .hm-page.is-map .hm-toggle { margin-top: calc(var(--hm-w) * 0.013); }
+  .hm-page.is-map .hm-toggle button { font-size: max(12px, calc(var(--hm-w) * 0.0118)); padding: calc(var(--hm-w) * 0.0055) calc(var(--hm-w) * 0.0105); }
+  .hm-page.is-map .hm-toggle button svg { width: 1.15em; height: 1.15em; }
+  /* the same painting, softened, fills any space the map itself does not reach */
+  .hm-page.is-map .hm-map-card::before { content: ''; display: block; position: absolute; inset: -40px; z-index: 0; pointer-events: none;
+    background: url('/illustrations/journey-map-v3.jpg') right top / cover no-repeat; filter: blur(28px) saturate(1.05); transform: none; }
+  .hm-page.is-map .hm-map-card .hm-stage {
+    --hm-w: inherit; --hm-h: inherit; /* an older rule sets these on the stage itself */
+    position: absolute; z-index: 1; aspect-ratio: auto; left: 0; transform: none;
+    width: var(--hm-w); height: var(--hm-h); top: var(--hm-top);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 6%), linear-gradient(90deg, #000 93%, transparent 100%);
+    -webkit-mask-composite: source-in; mask-image: linear-gradient(180deg, transparent 0, #000 6%), linear-gradient(90deg, #000 93%, transparent 100%); mask-composite: intersect;
+  }
+  .hm-page.is-map .hm-map-card > .hm-heading { z-index: 4; }
+  .hm-float { position: absolute; bottom: 22px; right: 22px; width: calc(var(--hm-f) - 36px); max-height: calc(100% - 44px); overflow: auto; scrollbar-width: none; }
+}
+@media (min-width: 1181px) and (max-height: 760px) {
+  .hm-float .sq-quest { padding: 12px 12px 12px 14px; grid-template-columns: minmax(0, 1fr) 72px; }
+  .hm-float .sq-quest__art { width: 72px; height: 72px; }
+  .hm-float .sq-quest h3 { font-size: 16px; }
+  .hm-float .sq-quest p { font-size: 12px; margin: 4px 0 8px; }
+  .hm-float .sq-list { gap: 10px; }
+}
+@media (max-width: 1180px) {
+  .hm-float { padding: 14px; }
+}
+
+/* AI Tunnel entry card: emerald, matching the AI Tunnel quest map. */
+.sq-quest--ai { background: linear-gradient(135deg, #22b45c 0%, #0f7d3c 55%, #075128 100%); box-shadow: inset 0 0 0 3px #7fe9a6, 0 10px 22px rgba(8, 81, 40, 0.3); }
+.sq-quest--ai h3 span { color: #d8f6e3; }
+.sq-quest--ai p { color: #e6f9ed; }
+.sq-quest--ai .sq-quest__btn { color: #0b5a2c; }
+.sq-quest--ai .sq-quest__btn:hover { background: #eafaf0; }
+.sq-quest--ai .sq-quest__bar span { background: #b6ffcd; }
+.sq-quest--ai .sq-quest__art { object-fit: cover; object-position: 50% 30%; box-shadow: 0 0 0 2px rgba(214, 255, 228, 0.45), 0 0 18px rgba(95, 255, 150, 0.35); }

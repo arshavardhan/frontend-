@@ -3,8 +3,9 @@ import { useApp } from '../context/AppContext';
 import { api, errorMessage } from '../lib/api';
 import useAsync from '../hooks/useAsync';
 import { ErrorState, LoadingState } from '../components/shared/States';
+import { nextLesson } from '../utils/journey';
 import LevelOnePage from './LevelOnePage';
-import { Settings, Compass, ArrowRight, CheckCircle2, Lock, Zap, Star, Shield, ChevronLeft, Sparkles } from 'lucide-react';
+import { Settings, Compass, ArrowRight, CheckCircle2, Lock, Zap, Star, Shield, ChevronLeft, Sparkles, BookOpen, Map as MapIcon } from 'lucide-react';
 
 function BackBar({ label }) {
   const { navigate } = useApp();
@@ -52,14 +53,11 @@ function LaterLevel({ lvlNum }) {
   );
 }
 
-/** Discover knowledge checks for the learner's current path, graded by the server. */
+/** Discover knowledge checks for the Developer course, graded by the server. */
 function Challenges() {
-  const { selectedPath, paths, run, navigate } = useApp();
-  const [pathwayId, setPathwayId] = useState(selectedPath?.id || paths[0]?.id || '');
-  // Paths load after sign-in; pick one as soon as they arrive (direct navigation / refresh).
-  useEffect(() => {
-    if (!pathwayId && (selectedPath?.id || paths[0]?.id)) setPathwayId(selectedPath?.id || paths[0].id);
-  }, [pathwayId, selectedPath?.id, paths]);
+  const { run, navigate } = useApp();
+  // One Developer course; its internal pathway id stays 'software-development'.
+  const pathwayId = 'software-development';
   const [open, setOpen] = useState(null);
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
@@ -114,14 +112,7 @@ function Challenges() {
         <div>
           <span className="section-eyebrow">DISCOVER KNOWLEDGE CHECKS</span>
           <h1>Challenges</h1>
-          <p>Short checks for each area of a path. Passing the mandatory checks counts toward Level 1.</p>
-        </div>
-        <div className="view-toggle-group" role="tablist" aria-label="Path">
-          {paths.map((p) => (
-            <button key={p.id} className={`toggle-btn ${pathwayId === p.id ? 'active' : ''}`} disabled={submitting} onClick={() => { setPathwayId(p.id); setOpen(null); setError(''); }}>
-              <span>{p.name}</span>
-            </button>
-          ))}
+          <p>Short checks for each area of the Developer course. Passing the mandatory checks counts toward Level 1.</p>
         </div>
       </div>
       {error && <div className="form-feedback-alert error" role="alert"><span>{error}</span></div>}
@@ -172,7 +163,7 @@ function Challenges() {
         <div className="workspace-cards-grid">
           {listError && <ErrorState message={listError} onRetry={reload} />}
           {loading && <LoadingState label="Loading challenges…" />}
-          {items?.length === 0 && <p>No challenges for this path yet.</p>}
+          {items?.length === 0 && <p>No challenges yet.</p>}
           {!loading && items?.map((c) => (
             <div key={c.id} className={`workspace-feature-card challenge-entry-card${c.userPassed ? ' highlight-card' : ''}`}>
               <div className="challenge-card-top">
@@ -192,8 +183,8 @@ function Challenges() {
         </div>
       )}
       {!open && (
-        <button className="btn-outline-small" onClick={() => navigate('discover')}>
-          <Compass size={14} /> Explore paths
+        <button className="btn-outline-small" onClick={() => navigate('level/1')}>
+          <Compass size={14} /> Go to Level 1: Discover
         </button>
       )}
     </div>
@@ -202,7 +193,7 @@ function Challenges() {
 
 /** Profile and preferences. Setting a public name completes the "Developer Profile" module. */
 function Profile() {
-  const { displayName, email, xp, gamification, run, selectedPath, finalizedPathId, navigate, currentLevel, milestones } = useApp();
+  const { displayName, email, xp, gamification, run, currentLevel, milestones, stageModules } = useApp();
   const [prefs, setPrefs] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -221,7 +212,9 @@ function Profile() {
             leaderboardVisible: Boolean(prefs.leaderboard_visible && prefs.public_name.trim()),
             publicName: prefs.public_name.trim(),
           }),
-        'Profile saved.',
+        stageModules?.modules?.some((m) => m.completionRule === 'profile_setup' && !m.isCompleted) && prefs.public_name.trim()
+          ? 'Profile saved. Your next Discover step is ready below.'
+          : 'Profile saved.',
       );
       setPrefs(saved);
     } catch {
@@ -254,19 +247,14 @@ function Profile() {
             <span className="field-value-xp"><Zap size={14} /> {xp.toLocaleString()} XP</span>
           </div>
           <div className="profile-field-row">
-            <span>Career path</span>
-            <strong>{finalizedPathId ? selectedPath?.name : 'Not chosen yet'}</strong>
+            <span>Course</span>
+            <strong>Developer course</strong>
           </div>
           {gamification?.achievements?.length > 0 && (
             <div className="profile-field-row">
               <span>Badges</span>
               <strong>{gamification.achievements.map((a) => a.title || a.key).join(', ')}</strong>
             </div>
-          )}
-          {!finalizedPathId && (
-            <button className="btn-outline-small" onClick={() => navigate('discover')}>
-              <Compass size={14} /> Choose a path
-            </button>
           )}
         </div>
 
@@ -279,6 +267,7 @@ function Profile() {
               <label className="form-field-group">
                 <span>Public name</span>
                 <input
+                  id="public-name-input"
                   className="profile-text-input"
                   value={prefs.public_name}
                   maxLength={80}
@@ -310,6 +299,7 @@ function Profile() {
           )}
         </form>
       </div>
+      <NextStep />
       <p className="profile-footnote"><Star size={13} /> <Sparkles size={13} /> Badges and XP are awarded by the server when you complete levels and challenges.</p>
     </div>
   );
@@ -323,4 +313,75 @@ export default function GenericPage({ type }) {
   }
   if (type === 'challenges') return <Challenges />;
   return <Profile />;
+}
+
+const MAIN_PATH = 'software-development';
+
+/**
+ * Where to go after the profile: the next Discover module (opened directly), the course
+ * introduction and the course overview. Once Level 1 is done, it points to Level 2.
+ */
+function NextStep() {
+  const { stageModules, navigate, triggerToast } = useApp();
+  const [busy, setBusy] = useState(false);
+  const modules = stageModules?.modules ?? [];
+  if (!modules.length) return null;
+  const next = modules.find((m) => !m.isCompleted) ?? null;
+  const done = modules.filter((m) => m.isCompleted).length;
+
+  async function openNext() {
+    setBusy(true);
+    try {
+      switch (next.completionRule) {
+        case 'orientation': navigate('level/1/guide'); break;
+        case 'profile_setup': document.getElementById('public-name-input')?.focus(); break;
+        case 'path_exploration': {
+          let course = (await api.get('journey/level', { number: 1, pathwayId: MAIN_PATH }))?.course;
+          if (course && !course.enrollmentId) {
+            await api.post('journey/enrollment', { pathwayId: MAIN_PATH }).catch(() => undefined);
+            await api.post('course-enrollments', { versionId: course.id });
+            course = (await api.get('journey/level', { number: 1, pathwayId: MAIN_PATH }))?.course;
+          }
+          const lesson = nextLesson(course);
+          if (lesson) navigate('lesson', { path: MAIN_PATH, lesson: lesson.id });
+          else navigate('level/1');
+          break;
+        }
+        default: navigate('level/1');
+      }
+    } catch (e) {
+      triggerToast(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="profile-next" aria-labelledby="profile-next-title">
+      <div className="profile-next__head">
+        <span className="section-eyebrow">{next ? `LEVEL 1 · DISCOVER · ${done} OF ${modules.length} DONE` : 'LEVEL 1 COMPLETE'}</span>
+        <h2 id="profile-next-title">{next ? `Next: ${next.title}` : 'Continue to Level 2: Learn Basics'}</h2>
+        <p>{next ? next.description : 'Discover is complete. Your Level 2 modules are ready.'}</p>
+      </div>
+      <div className="profile-next__actions">
+        {next ? (
+          <button type="button" className="btn-level-primary" onClick={openNext} disabled={busy}>
+            <span>{busy ? 'Opening…' : next.completionRule === 'profile_setup' ? 'Add your public name' : 'Continue'}</span>
+            <ArrowRight size={15} />
+          </button>
+        ) : (
+          <button type="button" className="btn-level-primary" onClick={() => navigate('level/2/path')}>
+            <span>Open Level 2</span>
+            <ArrowRight size={15} />
+          </button>
+        )}
+        <button type="button" className="btn-outline-small" onClick={() => navigate('level/1/guide', { page: 2 })}>
+          <BookOpen size={14} /> Course introduction
+        </button>
+        <button type="button" className="btn-outline-small" onClick={() => navigate('level/1/path')}>
+          <MapIcon size={14} /> Developer course overview
+        </button>
+      </div>
+    </section>
+  );
 }

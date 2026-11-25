@@ -5,7 +5,8 @@ import { api } from '../lib/api';
 import useAsync from '../hooks/useAsync';
 import StageScene, { levelRoute } from '../components/stage/StageScene';
 import { GroupModules, StageCTA, StageHeroIcon, StageModuleList, StageProgressCard, StageRewards } from '../components/stage/StageParts';
-import { levelInfo, stageNextMarkers, stageScene } from '../utils/journey';
+import { Lock } from 'lucide-react';
+import { levelInfo, stageNextMarkers, stageScene, unlockRequirement } from '../utils/journey';
 import { LEVEL_PATHS, groupModules } from '../utils/levelPaths';
 
 /** Levels 3–10: the journey map, zoomed in on the level's own platform. */
@@ -33,6 +34,9 @@ export default function StageLevelPage({ level }) {
 
   const overview = (
     <>
+      {milestone?.status === 'locked' && (
+        <p className="st-lockline"><Lock size={15} /> <span><strong>Previewing Level {level}.</strong> {unlockRequirement(milestones, level)}</span></p>
+      )}
       <StageProgressCard level={level} percent={milestone?.status === 'completed' ? 100 : 0} done={milestone?.status === 'completed' ? rows.length : 0} total={rows.length} />
       {activeGroup ? <GroupModules group={activeGroup} modules={activeGroup.modules} onBack={() => setGroupNo(null)} />
         : <StageModuleList title={advGroups.length ? `Learning Path (4 groups · ${advModules.length} modules)` : undefined} rows={rows} />}
