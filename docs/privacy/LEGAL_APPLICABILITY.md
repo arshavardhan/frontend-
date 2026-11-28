@@ -1,7 +1,7 @@
 # Indian legal applicability matrix
 
 > **Status: working assessment for counsel — not legal advice and not a compliance certification.**
-> Prepared 28 Nov 2026 from official texts available on that date. Every row must be confirmed by Indian counsel before public launch (see `COUNSEL_QUESTIONS.md`).
+> Prepared 28 Nov 2026 from official texts available on that date; grievance deadlines re-verified the same day against MeitY's consolidated text — see `GRIEVANCE_DEADLINES.md`, which supersedes the deadline rows below where they differ. Every row must be confirmed by Indian counsel before public launch (see `COUNSEL_QUESTIONS.md`).
 
 ## Sources consulted (official)
 
@@ -25,7 +25,7 @@ Reported proposals to shorten DPDP timelines were **not** found in any notificat
 
 | Question | Working view | Basis | Remaining action |
 | --- | --- | --- | --- |
-| Is the Teklozy operator a **Data Fiduciary**? | Yes — it decides purposes and means for account, application, event and community data. | S1 s.2(i) | Counsel to confirm; identify the legal entity (`MISSING_OPERATOR_DETAILS.md`). |
+| Is the Teklozy operator a **Data Fiduciary**? | Yes — it decides purposes and means for account, application, event and community data. | S1 s.2(i) | Counsel to confirm; identify the legal entity (`OPERATOR_REQUEST.md`). |
 | **Significant Data Fiduciary**? | No — only by Government notification under s.10; none naming Teklozy. | S1 s.10 | Monitor. |
 | Is Teklozy an **intermediary**? | Likely yes for user-generated community content (it stores and transmits members' messages and files). Not for its own marketing content. | S5 s.2(1)(w), s.79 | Counsel to confirm. |
 | **Social media intermediary** (r.2(1)(w))? | Arguable: the community "enables online interaction" between members, but it is an adjunct to a club/education service. Treated conservatively: SMI duties implemented where cheap (grievance timelines, periodic notices, 180-day preservation). | S7 r.2(1)(w) | **Counsel determination** (`COUNSEL_QUESTIONS.md` Q2). |
@@ -56,7 +56,7 @@ Legend — **Status column**: `Launch` = effective now; `Later (date)` = commenc
 | --- | --- | --- | --- | --- | --- |
 | Verifiable parental consent for under-18s; no tracking/behavioural monitoring/targeted ads | S1 s.9; S3 r.10 | ≈13 May 2027 | Later — but eligibility decision needed **before launch** | `platform_settings.eligibility` defaults to `not_configured` (blocks new applications/usernames); `adults_only` or `minors_with_verified_parental_consent`; `parental_consents` verified only by `privacy_officer` with method + reference, no documents; minors: no DMs, no marketing | **Business decision** on age policy; verification process with DigiLocker token or equivalent |
 | Educational-institution exemptions | S3 r.12 / Fourth Schedule | ≈13 May 2027 | Counsel | — | Teklozy is not itself an educational institution; counsel to confirm |
-| CSAM reporting | S10; S5 s.67B | In force | Launch | `csam` grievance category, auto-quarantine, content hidden even in case view, runbook | Designate reporting officer; counsel to confirm SJPU/police/NCMEC-style process |
+| CSAM removal and reporting | S10; S5 s.67B; S7 r.3(2)(a)(i) proviso | In force | Launch | `csam`: statutory 36 h removal-request limit, **internal** 2 h target; auto-quarantine; content never displayed in case view; evidence preserved; runbook | Designate reporting officer; counsel to confirm SJPU/police reporting process and evidence handling |
 
 ### C. Rights and grievances
 
@@ -65,7 +65,7 @@ Legend — **Status column**: `Launch` = effective now; `Later (date)` = commenc
 | Grievance Officer name and contact published | S7 r.3(2)(a) | In force | Launch | Placeholders on `#grievance` (rendered as "to be confirmed", never as links) | **Appoint officer**; fill `src/legal/operator.ts` |
 | Acknowledge in 24 h; resolve in 7 days (was 15) | S7 r.3(2)(a)(i) as amended by G.S.R. 120(E) | 20 Feb 2026 | Launch | `grievance_categories` (config), `acknowledge_due_at`/`resolve_due_at`, overdue flags | Staffing roster |
 | Removal requests under r.3(1)(b) resolved within 36 h (was 72), except sub-clauses (i), (iv), (xi) | Same, proviso | 20 Feb 2026 | Launch | `harassment`, `doxxing`, `unlawful_content`, `synthetic_media` = 36 h | Counsel to confirm category mapping |
-| NCII / nudity / sexual act / impersonation incl. morphed images: act within 2 h (was 24) | S7 r.3(2)(b) | 20 Feb 2026 | Launch | `ncii`, `impersonation` 2 h; automatic quarantine of referenced message pending human review | 2-hour on-call coverage is an operational commitment |
+| Content depicting **the complainant** (private area, nudity, sexual act) or impersonating **the complainant** in electronic form incl. morphed images: act within 2 h of complaint (was 24) | S7 r.3(2)(b) | 20 Feb 2026 | Launch | `ncii`, `impersonation` 2 h with attestation; limited auto-quarantine with evidence capture | 2-hour coverage is an operational commitment (staffing) |
 | Inform user of right to appeal to GAC (30 days) | S7 r.3A | In force | Launch | Terms §6, Grievance page | — |
 | Rights: access, correction, erasure, grievance, nomination | S1 ss.11–14; S3 r.14 | ≈13 May 2027 (90-day outer limit) | Later (built now) | Privacy Center: export, correction, consent, requests, nominee, deletion with cancellation window | Identity verification for off-platform requests (runbook) |
 | Publish contact of person answering data questions | S3 r.9, r.3(c) | ≈13 May 2027 | Later | Placeholder `privacyContactName`, `privacyEmail` | Appoint |
@@ -74,8 +74,8 @@ Legend — **Status column**: `Launch` = effective now; `Later (date)` = commenc
 
 | Requirement | Source | Effective | Status | Control | Remaining |
 | --- | --- | --- | --- | --- | --- |
-| Remove/disable on court order or authorised intimation within **3 hours** of actual knowledge (was 36 h) | S7 r.3(1)(d) as amended by G.S.R. 120(E); intimations from officer ≥ Joint Secretary (or Director where none), police ≥ DIG | 20 Feb 2026 | Launch | `lawful_order` category (staff intake only, 3 h); `LAWFUL_REQUESTS.md` runbook | On-call; verification of authority |
-| Provide information to authorised agencies within 72 h | S7 r.3(1)(j) | In force | Launch | Runbook; `legal_holds`; audited exports | Authorised signatory |
+| Remove/disable on court order or authorised intimation within **3 hours** of actual knowledge (was 36 h) | S7 r.3(1)(d) as amended by G.S.R. 120(E); intimations from officer authorised **by order in writing**, ≥ Joint Secretary (or Director where none), police ≥ DIG specially authorised | 20 Feb 2026 | Launch | `log_lawful_order()`: refuses unverified issuers; clock starts at recorded receipt; 3 h due; legal hold; runbook | On-call; authorised signatory |
+| Provide information to authorised agencies within 72 h of the order | S7 r.3(1)(j) | In force | Launch | `information_request` staff category (72 h from receipt); audited, scoped disclosure per runbook | Authorised signatory |
 | Preserve removed content and associated records 180 days | S7 r.3(1)(g) | In force | Launch | `message_reports.message_snapshot`, grievance records, retention 180 d (proposed) | Approve retention |
 | Retain registration info 180 days after cancellation/withdrawal | S7 r.3(1)(h) | In force | Launch (if intermediary) | `registration_retention` with `purge_after` | Counsel to confirm applicability |
 | Second Amendment (r.3(4), "without prejudice" wording) | S8 | **Unconfirmed** | Counsel | None relied on | Confirm notification status and text |
@@ -86,7 +86,7 @@ Legend — **Status column**: `Launch` = effective now; `Later (date)` = commenc
 | --- | --- | --- | --- | --- | --- |
 | Reasonable security practices (e.g. IS/ISO/IEC 27001 or approved code) | S6 r.8; S5 s.43A | In force | Launch | RLS everywhere, SECURITY DEFINER RPCs with fixed search_path, private buckets, audited resume/case access, rate limits, no service key in frontend | Documented ISMS; annual audit is a business decision |
 | Security safeguards incl. logs retained 1 year | S3 r.6 | ≈13 May 2027 | Later | `sensitive_access_log`, `moderation_actions`, `membership_audit_log` (proposed 1 y) | Provider log retention to be confirmed |
-| Breach intimation: Data Principals without delay; Board within 72 h | S1 s.8(6); S3 r.7 | ≈13 May 2027 | Later | `INCIDENT_RESPONSE.md` | — |
+| Breach intimation: Data Principals without delay; Board within 72 h | S1 s.8(6); S3 r.7 | ≈13/14 May 2027 | Later | `INCIDENT_RESPONSE.md` (templates, clocks) | Named owners |
 | Erase when purpose served / consent withdrawn; 48-h notice before erasure for inactive users (Third Schedule classes) | S1 s.8(7); S3 r.8, Third Schedule | ≈13 May 2027 | Later / Counsel | Category retention + `run_retention` (approved categories only) | Third Schedule 3-year rule applies to large SMIs (≥2 crore users) — **not applicable** |
 | CERT-In: report Annexure-I incidents within 6 h | S9 para (ii) | In force | Launch | `INCIDENT_RESPONSE.md` | **Designate PoC** and register with CERT-In |
 | CERT-In: point of contact | S9 para (iii) | In force | Launch | Placeholder `certInPointOfContact` | Designate |
@@ -100,3 +100,7 @@ Legend — **Status column**: `Launch` = effective now; `Later (date)` = commenc
 - Significant Data Fiduciary duties (DPIA, audit, DPO in India).
 - Third Schedule 3-year retention (≥2 crore users).
 - Synthetic-content labelling for tool providers (r.3(3)).
+
+## Date note
+
+Sources differ by one day on publication of the DPDP notifications (dated 13 Nov 2025; PIB states 14 Nov 2025), so the one-year and eighteen-month dates are given as **13/14 Nov 2026** and **13/14 May 2027**. No amendment changing these dates was found in a search on 28 Nov 2026; the Removal of Difficulties Order (S.O. 5458(E)) changed wording only. Counsel to confirm the exact dates.

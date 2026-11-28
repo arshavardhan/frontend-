@@ -14,8 +14,8 @@
 ## Publishing a version
 
 1. Counsel approves the final text. Set `POLICY_PUBLICATION.legallyReviewed = true` (with reviewer/date) and the document's `version` / `effectiveDate`.
-2. Compute the hash of the rendered text, e.g. `node -e "const d=require('crypto').createHash('sha256');…"` over `JSON.stringify(doc.sections)`.
-3. As a user with `manage_policies`: `select public.publish_policy_version('terms','1.0.0','2027-01-15','<sha256>','initial','First reviewed version');`
+2. Compute hashes with `node scripts/policy-hashes.mjs` (SHA-256 of slug, version, title and sections).
+3. As a user with `manage_policies`: `select public.publish_policy_version('terms','1.1.0','<effective date ≥ today>','<sha256>','material','First reviewed version','<counsel review reference>');` — a non-draft version is refused without a review reference and an effective date; drafts can never have one. Rows are immutable once inserted.
 4. Deploy the frontend with the same version string (the `legalPolicies` test checks the seed for drafts; update it for each release).
 
-The `-draft` rows seeded by migration 0008 exist so acceptance can be tested before review; users who accepted drafts will be asked to accept the first reviewed version because it is published with change class `initial` (requires acceptance).
+Draft rows (1.0.0-draft from migration 0008, 1.1.0-draft from 0010) are never in force; onboarding (`assert_onboarding_allowed`) refuses with `policies_not_in_effect` until reviewed versions are effective. The Privacy Policy is **acknowledged**, Terms and Guidelines are **accepted**; only material Terms/Guidelines changes block posting.

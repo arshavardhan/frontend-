@@ -15,3 +15,9 @@
 13. **Terms**: liability cap, governing law and courts, licence wording for user content, dispute resolution.
 14. **Breach notification**: confirm templates and thresholds for user notices now (pre-2027) and Board notices from 2027.
 15. **Policy text review**: review all seven drafts for accuracy against the inventory before publication.
+16. **Consent withdrawal effects**: is ending all club memberships and erasing applications on withdrawal of application-processing consent the right consequence, or may membership continue on another basis?
+17. **Community withdrawal**: on withdrawal of community-participation consent we suspend access but keep messages already posted (others' conversation context). Acceptable under DPDP s.6(6), or must they be de-identified/deleted?
+18. **Evidence of CSAM**: we keep a restricted text snapshot and the original attachment (never displayed) for 180 days under r.3(1)(g). Confirm this is lawful and what handling/hand-over process applies.
+19. **2-hour rule scope**: confirm r.3(2)(b) applies only where the complainant (or person acting for them) is the individual depicted/impersonated, and that third-party CSAM/impersonation reports fall under the 36-hour proviso.
+20. **Acknowledgement vs acceptance**: confirm that recording a privacy-notice *acknowledgement* (not consent) before purpose-specific consent satisfies DPDP s.5/s.6 and SPDI r.5 in the interim.
+21. **Exact DPDP dates**: 13 or 14 May 2027 for the main obligations (publication-date discrepancy).

@@ -13,7 +13,7 @@ Verify the sender (call back via an official number, check e-mail domain/letterh
 
 ## Execute
 
-1. Log a `lawful_order` grievance case (staff intake) with the order reference in `authority_reference` (never upload the order document to the case).
+1. Log it with `select public.log_lawful_order('lawful_order' | 'information_request', '<received at, with timezone>', '<order no.>', true, '<what is ordered>', '<affected user id or null>');` (as a `handle_grievances` user). The function refuses unless you confirm the issuer was verified, and the deadline runs from the **receipt time you enter**, not from when you log it (3 h takedown; 72 h information). Never upload the order document itself.
 2. Place a legal hold (`place_legal_hold`) on the affected account(s) with the order reference and an expiry matching the order (renew if needed).
 3. Takedown: remove the content via the desk (`remove`). Removed content and associated records are preserved for 180 days.
 4. Information: export **only** the data the order specifies. Use SQL as service role in a reviewed session; record what was disclosed, to whom, when, and the order number in the case notes. Do not include other users' data beyond what the order requires.

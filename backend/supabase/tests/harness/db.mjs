@@ -3,6 +3,7 @@
 // offers helpers to run SQL as a specific authenticated user under RLS.
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
+import net from 'node:net';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,14 +14,24 @@ const migrationsDir = path.resolve(here, '../../migrations');
 const stubsFile = path.resolve(here, 'supabase_stubs.sql');
 const fixturesFile = path.resolve(here, '../../seed/dev_fixtures.sql');
 
-export async function startDatabase({ port = 5600 + Math.floor(Math.random() * 300), withFixtures = false, eligibility = { mode: 'adults_only', minimum_age: 18 }, poolMax = 250, postgresFlags = [] } = {}) {
-  const dataDir = path.join(os.tmpdir(), `teklozy-pg-${process.pid}-${Date.now()}`);
+async function freePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.unref();
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => { const { port } = srv.address(); srv.close(() => resolve(port)); });
+  });
+}
+
+export async function startDatabase({ port: requestedPort, withFixtures = false, eligibility = { mode: 'adults_only', minimum_age: 18 }, effectivePolicies = true, poolMax = 250, postgresFlags = [] } = {}) {
+  const port = requestedPort ?? await freePort();
+  const dataDir = path.join(os.tmpdir(), `teklozy-pg-${process.pid}-${Date.now()}-${port}`);
   const server = new EmbeddedPostgres({
     databaseDir: dataDir,
     user: 'postgres',
     password: 'postgres',
     port,
-    persistent: false,
+    persistent: true, // stop() removes the directory itself; restore tests need it to survive restarts
     onLog: () => {},
     onError: () => {},
     postgresFlags: ['-c', 'max_connections=300', ...postgresFlags],
@@ -44,6 +55,14 @@ export async function startDatabase({ port = 5600 + Math.floor(Math.random() * 3
   // The migrations ship with the eligibility policy deliberately unset (new
   // sign-ups blocked). Feature tests run under an adults-only policy; privacy
   // tests switch modes explicitly.
+  // Real policy versions only become effective after legal review. Tests that
+  // exercise onboarding publish clearly-labelled TEST versions instead.
+  if (effectivePolicies) {
+    await admin.query(`insert into public.policy_documents (slug, version, effective_date, content_sha256, change_class, requires_acceptance, response_kind, legal_review_reference, summary_of_changes)
+      values ('terms', '9.9.9-test', current_date, repeat('0', 64), 'initial', true, 'accept', 'TEST-FIXTURE-NOT-A-REVIEW', 'test fixture'),
+             ('privacy', '9.9.9-test', current_date, repeat('0', 64), 'initial', true, 'acknowledge', 'TEST-FIXTURE-NOT-A-REVIEW', 'test fixture'),
+             ('community_guidelines', '9.9.9-test', current_date, repeat('0', 64), 'initial', true, 'accept', 'TEST-FIXTURE-NOT-A-REVIEW', 'test fixture')`);
+  }
   if (eligibility) {
     await admin.query(`update public.platform_settings set value = $1::jsonb where key = 'eligibility'`, [JSON.stringify(eligibility)]);
   }
@@ -66,8 +85,9 @@ export async function startDatabase({ port = 5600 + Math.floor(Math.random() * 3
     if (onboard) {
       await admin.query(
         `insert into public.age_declarations (user_id, birth_date) values ($1, $2);
-         insert into public.policy_acceptances (user_id, policy_slug, policy_version, context)
-           select $1, s, public.current_policy_version(s), 'application' from unnest(array['terms','privacy','community_guidelines']) s;
+         insert into public.policy_acceptances (user_id, policy_slug, policy_version, context, action)
+           select $1, s, public.current_policy_version(s), 'application', case when s = 'privacy' then 'acknowledged' else 'accepted' end
+             from unnest(array['terms','privacy','community_guidelines']) s;
          insert into public.consent_records (user_id, purpose_key, action, notice_slug, notice_version, source)
            select $1, p, 'granted', 'privacy', public.current_policy_version('privacy'), 'application'
              from unnest(array['club_application','resume_processing','community_participation']) p;`.replace(/\$1/g, `'${id}'`).replace(/\$2/g, `'${birthDate}'`),

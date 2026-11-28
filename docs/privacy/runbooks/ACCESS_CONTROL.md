@@ -10,7 +10,7 @@
 | `privacy_officer` | Privacy request queue, legal holds, parental-consent verification, retention approval | **Nobody** — grant to named people only |
 | `manage_policies` | Publish policy versions, set eligibility policy | **Nobody** — grant to named people only |
 
-Grant: `insert into public.platform_user_permissions (user_id, permission, granted_by) values ('<uid>', 'privacy_officer', '<your uid>');` (service role / SQL editor). Review all grants quarterly; remove on role change the same day.
+Every grant/revoke and profile role change is written to `security_events` by trigger. Nobody can grant themselves a permission through the API (tested). Grant: `insert into public.platform_user_permissions (user_id, permission, granted_by) values ('<uid>', 'privacy_officer', '<your uid>');` (service role / SQL editor). Review all grants quarterly; remove on role change the same day.
 
 ## Principles
 

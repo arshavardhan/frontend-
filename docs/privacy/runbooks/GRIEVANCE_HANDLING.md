@@ -8,13 +8,19 @@ Who: people with the `handle_grievances` permission (granted to the `management`
 - E-mailed complaints: create the case in the desk on the complainant's behalf (or ask them to use the form) so timers apply.
 - The reference number shown on screen is the acknowledgement. If a provider for outbound e-mail is configured later, send the same reference by e-mail.
 
-## Timers (configured in `grievance_categories`)
+## Ownership and escalation
+
+- Take a case with **Assign to me** (`assign_grievance_case`); only grievance handlers can be assignees. Handlers cannot decide cases they are party to.
+- `escalate_overdue_grievances` (every job run) marks overdue cases, and urgent cases unassigned after 1 hour, as escalated once and queues a staff alert containing only the reference.
+- Notifications to complainants/affected users carry only the reference and a pointer to the Grievance page. If delivery fails, the desk shows the count; the complainant can still check status with reference + tracking code.
+
+## Timers (configured in `grievance_categories`; see `GRIEVANCE_DEADLINES.md`)
 
 | Category | Action within | Notes |
 | --- | --- | --- |
-| `ncii`, `impersonation` | 2 h | Referenced message auto-hidden for NCII; check, then remove or restore |
-| `csam` | 2 h (internal target 1 h) | Follow `CSAM_AND_NCII.md`; content is never shown in the desk |
-| `lawful_order` | 3 h | Follow `LAWFUL_REQUESTS.md` |
+| `ncii`, `impersonation` (complainant depicted / impersonated; attestation required) | 2 h from receipt | NCII may be auto-hidden (max 3 per reporter per day); check, then remove or restore |
+| `csam` | 36 h statutory; **2 h internal target** | Follow `CSAM_AND_NCII.md`; content is never shown in the desk |
+| `lawful_order` / `information_request` | 3 h / 72 h from receipt of the order | Staff intake via `log_lawful_order`; follow `LAWFUL_REQUESTS.md` |
 | `harassment`, `doxxing`, `unlawful_content`, `synthetic_media` | 36 h | |
 | `copyright`, `privacy`, `account`, `parental_request`, `other` | Ack 24 h; resolve 7 days | Privacy complaints that need data changes → also file in the privacy queue |
 

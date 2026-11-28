@@ -3,7 +3,7 @@
 // Every value is `null` until the operator supplies a verified value. Policy
 // pages render a null value as a visible "[to be confirmed: …]" marker and NEVER
 // as a working link, so placeholder contacts cannot be mistaken for real
-// support channels. See docs/privacy/MISSING_OPERATOR_DETAILS.md.
+// support channels. See docs/privacy/OPERATOR_REQUEST.md.
 
 export type OperatorKey = keyof typeof OPERATOR;
 

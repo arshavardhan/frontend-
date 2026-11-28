@@ -10,17 +10,18 @@ import {
   type GrievanceStatus,
 } from '../../lib/privacyService';
 
+// Used only if the category list cannot be loaded; mirrors migration 0009.
 const FALLBACK_CATEGORIES: GrievanceCategory[] = [
-  { key: 'ncii', label: 'Intimate or sexual images, nudity, or morphed images of a person', acknowledge_hours: 2, resolve_hours: 2, priority: 'urgent' },
-  { key: 'csam', label: 'Child sexual abuse material', acknowledge_hours: 1, resolve_hours: 2, priority: 'urgent' },
-  { key: 'impersonation', label: 'Impersonation of a person', acknowledge_hours: 2, resolve_hours: 2, priority: 'urgent' },
+  { key: 'ncii', label: 'Intimate or sexual images of you (or someone you act for), including morphed or AI-made images', acknowledge_hours: 24, resolve_hours: 2, priority: 'urgent', requires_subject_attestation: true },
+  { key: 'impersonation', label: 'Impersonation of you (or someone you act for) in electronic form', acknowledge_hours: 24, resolve_hours: 2, priority: 'urgent', requires_subject_attestation: true },
+  { key: 'csam', label: 'Child sexual abuse material', acknowledge_hours: 24, resolve_hours: 36, priority: 'urgent', internal_target_hours: 2 },
   { key: 'harassment', label: 'Harassment, threats or hate', acknowledge_hours: 24, resolve_hours: 36, priority: 'high' },
   { key: 'doxxing', label: "Sharing someone's private information (doxxing)", acknowledge_hours: 24, resolve_hours: 36, priority: 'high' },
-  { key: 'unlawful_content', label: 'Other potentially unlawful content', acknowledge_hours: 24, resolve_hours: 36, priority: 'high' },
+  { key: 'unlawful_content', label: 'Other potentially unlawful content, including impersonation of someone else', acknowledge_hours: 24, resolve_hours: 36, priority: 'high' },
   { key: 'synthetic_media', label: 'Deceptive synthetic or AI-generated media', acknowledge_hours: 24, resolve_hours: 36, priority: 'high' },
-  { key: 'copyright', label: 'Copyright or other intellectual-property complaint', acknowledge_hours: 24, resolve_hours: 36, priority: 'normal' },
+  { key: 'copyright', label: 'Copyright, trademark or patent complaint', acknowledge_hours: 24, resolve_hours: 168, priority: 'normal' },
   { key: 'privacy', label: 'Privacy or personal-data grievance', acknowledge_hours: 24, resolve_hours: 168, priority: 'normal' },
-  { key: 'account', label: 'Account, membership or moderation complaint (including appeals)', acknowledge_hours: 24, resolve_hours: 168, priority: 'normal' },
+  { key: 'account', label: 'Account, membership or moderation complaint, including appeals', acknowledge_hours: 24, resolve_hours: 168, priority: 'normal' },
   { key: 'parental_request', label: 'Request from a parent or guardian', acknowledge_hours: 24, resolve_hours: 168, priority: 'high' },
   { key: 'other', label: 'Something else', acknowledge_hours: 24, resolve_hours: 168, priority: 'normal' },
 ];
@@ -36,9 +37,12 @@ export const GrievanceForm: React.FC<{ signedIn: boolean; defaultEmail?: string 
   const [username, setUsername] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState(defaultEmail ?? '');
+  const [attested, setAttested] = useState(false);
+  const [appealRef, setAppealRef] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [ack, setAck] = useState<GrievanceAck | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     listGrievanceCategories().then((rows) => rows.length && setCategories(rows)).catch(() => undefined);
@@ -52,6 +56,7 @@ export const GrievanceForm: React.FC<{ signedIn: boolean; defaultEmail?: string 
     if (!category) return setError('Choose what your complaint is about.');
     if (description.trim().length < 10) return setError('Describe the problem in at least 10 characters.');
     if (!signedIn && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) return setError('Enter an e-mail address so we can reply.');
+    if (selected?.requires_subject_attestation && !attested) return setError('Confirm that the content shows you, or someone you are acting for.');
     setBusy(true);
     try {
       const result = await submitGrievance({
@@ -62,6 +67,8 @@ export const GrievanceForm: React.FC<{ signedIn: boolean; defaultEmail?: string 
         subjectUsername: username.trim().replace(/^@/, '') || null,
         reporterName: name.trim() || null,
         reporterEmail: signedIn ? null : email.trim(),
+        subjectAttested: attested,
+        appealReference: category === 'account' && appealRef.trim() ? appealRef.trim() : null,
       });
       setAck(result);
     } catch (e) {
@@ -73,14 +80,23 @@ export const GrievanceForm: React.FC<{ signedIn: boolean; defaultEmail?: string 
 
   if (ack) {
     return (
-      <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 space-y-2">
+      <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 space-y-3">
         <p className="flex items-center gap-2 font-black text-emerald-900"><CheckCircle2 size={18} /> Complaint received</p>
         <p className="text-sm text-emerald-900">
-          Your reference is <strong className="font-mono">{ack.reference}</strong>. Keep it to check progress below.
-          {` We aim to act by ${fmt(ack.resolve_due_at)}.`}
+          Reference <strong className="font-mono">{ack.reference}</strong>. We aim to act by {fmt(ack.resolve_due_at)}.
+          {ack.hidden_pending_review && ' The message you reported has been hidden while a person reviews it.'}
         </p>
+        <div className="rounded-xl bg-white border border-emerald-200 p-3 text-sm">
+          <p className="font-bold text-emerald-950">Your tracking code (shown only once)</p>
+          <p className="font-mono text-xs break-all mt-1" data-testid="tracking-token">{ack.tracking_token}</p>
+          <p className="text-xs text-emerald-900 mt-1">
+            Keep it private. You need the reference and this code to check progress{signedIn ? ' if you are not signed in' : ''}. We cannot show it again.
+          </p>
+          <button type="button" onClick={() => { void navigator.clipboard?.writeText(`${ack.reference} ${ack.tracking_token}`); setCopied(true); }}
+            className="mt-2 text-xs font-bold text-emerald-900 underline">{copied ? 'Copied' : 'Copy reference and code'}</button>
+        </div>
         <p className="text-xs text-emerald-800">If someone is in immediate danger, call 112. For crimes you can also report at cybercrime.gov.in or call 1930.</p>
-        <button type="button" onClick={() => { setAck(null); setDescription(''); setLocation(''); setUsername(''); setCategory(''); }} className="text-sm font-bold text-emerald-900 underline">
+        <button type="button" onClick={() => { setAck(null); setDescription(''); setLocation(''); setUsername(''); setCategory(''); setAttested(false); setCopied(false); }} className="text-sm font-bold text-emerald-900 underline">
           File another complaint
         </button>
       </div>
@@ -98,9 +114,24 @@ export const GrievanceForm: React.FC<{ signedIn: boolean; defaultEmail?: string 
         </select>
         {selected && (
           <p className="mt-1 text-xs text-slate-500">
-            Target: {selected.priority === 'urgent' ? `action within ${formatDue(selected.resolve_hours)}` : `acknowledged within ${formatDue(selected.acknowledge_hours)}, action within ${formatDue(selected.resolve_hours)}`}.
+            {selected.resolve_hours <= 2
+              ? `We must act within ${formatDue(selected.resolve_hours)} of receiving your complaint.`
+              : `Acknowledged within ${formatDue(selected.acknowledge_hours)}; resolved within ${formatDue(selected.resolve_hours)}.`}
+            {selected.internal_target_hours ? ` We aim to act within ${formatDue(selected.internal_target_hours)}.` : ''}
             {selected.key === 'csam' && ' Do not download, copy or forward the material — just tell us where it is.'}
           </p>
+        )}
+        {selected?.requires_subject_attestation && (
+          <label className="mt-2 flex items-start gap-2 text-xs text-slate-700">
+            <input type="checkbox" checked={attested} onChange={(e) => setAttested(e.target.checked)} className="mt-0.5 h-4 w-4" />
+            <span>The content shows me, or a person I am authorised to act for. (False reports can lead to action on your account.)</span>
+          </label>
+        )}
+        {signedIn && category === 'account' && (
+          <div className="mt-2">
+            <label htmlFor="g-appeal" className="block text-xs font-bold text-slate-600 mb-1">Appealing a decision? Reference (optional)</label>
+            <input id="g-appeal" value={appealRef} onChange={(e) => setAppealRef(e.target.value)} maxLength={30} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-mono" placeholder="GRV-2026-…" />
+          </div>
         )}
       </div>
       <div>
@@ -143,7 +174,7 @@ export const GrievanceForm: React.FC<{ signedIn: boolean; defaultEmail?: string 
 
 export const GrievanceLookup: React.FC<{ signedIn: boolean }> = ({ signedIn }) => {
   const [reference, setReference] = useState('');
-  const [email, setEmail] = useState('');
+  const [token, setToken] = useState('');
   const [result, setResult] = useState<GrievanceStatus | null | undefined>(undefined);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -153,7 +184,7 @@ export const GrievanceLookup: React.FC<{ signedIn: boolean }> = ({ signedIn }) =
     setError('');
     setBusy(true);
     try {
-      setResult(await getGrievanceStatus(reference.trim(), signedIn ? null : email.trim()));
+      setResult(await getGrievanceStatus(reference.trim(), token.trim() || null));
     } catch (e) {
       setError(toPrivacyError(e).message);
     } finally {
@@ -167,18 +198,15 @@ export const GrievanceLookup: React.FC<{ signedIn: boolean }> = ({ signedIn }) =
       <div className="flex flex-col sm:flex-row gap-2">
         <label className="sr-only" htmlFor="g-ref">Reference</label>
         <input id="g-ref" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="GRV-2026-XXXXXXXX" className="flex-1 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-mono" />
-        {!signedIn && (
-          <>
-            <label className="sr-only" htmlFor="g-ref-email">E-mail used</label>
-            <input id="g-ref-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="E-mail you used" className="flex-1 rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
-          </>
-        )}
+        <label className="sr-only" htmlFor="g-ref-token">Tracking code</label>
+        <input id="g-ref-token" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" spellCheck={false}
+          placeholder={signedIn ? 'Tracking code (not needed for your own complaints)' : 'Tracking code'} className="flex-[2] rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-mono" />
         <button type="submit" disabled={busy || !reference.trim()} className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 disabled:opacity-50">
           <Search size={15} /> Check
         </button>
       </div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {result === null && <p className="text-sm text-slate-600">No complaint matches that reference and e-mail.</p>}
+      {result === null && <p className="text-sm text-slate-600">No complaint matches that reference and tracking code.</p>}
       {result && (
         <div className="text-sm text-slate-700 space-y-1" aria-live="polite">
           <p><strong>Status:</strong> {result.status.replace(/_/g, ' ')}</p>

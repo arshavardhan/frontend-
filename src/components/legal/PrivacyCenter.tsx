@@ -76,7 +76,7 @@ export const PrivacyCenter: React.FC<{ userId: string }> = ({ userId }) => {
     return <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 size={16} className="animate-spin" /> Loading your privacy settings…</p>;
   }
 
-  const openErasure = requests.find((r) => r.request_type === 'erasure' && ['submitted', 'scheduled', 'in_progress'].includes(r.status));
+  const openErasure = requests.find((r) => r.request_type === 'erasure' && ['submitted', 'scheduled', 'in_progress', 'on_hold', 'awaiting_external'].includes(r.status));
 
   return (
     <div className="space-y-5">
@@ -87,6 +87,7 @@ export const PrivacyCenter: React.FC<{ userId: string }> = ({ userId }) => {
       <ExportCard />
       <RequestsCard requests={requests} onChange={reload} />
       <NomineeCard />
+      <GuardianCard />
       <DeletionCard openRequest={openErasure ?? null} onChange={reload} />
     </div>
   );
@@ -94,7 +95,7 @@ export const PrivacyCenter: React.FC<{ userId: string }> = ({ userId }) => {
 
 function PoliciesCard({ status, onChange }: { status: PolicyStatus; onChange: (s: PolicyStatus) => void }) {
   const { busy, run, feedback } = useAction();
-  const pending = status.policies.filter((p) => p.requires_acceptance && !p.accepted_current);
+  const pending = status.policies.filter((p) => p.response_kind !== 'notice' && p.requires_acceptance && !p.accepted_current);
   return (
     <Card id="pc-policies" title="Policies you have accepted" description="Each policy has a version. We ask you to accept again only when a change is material.">
       <ul className="divide-y divide-slate-100 text-sm">
@@ -104,8 +105,10 @@ function PoliciesCard({ status, onChange }: { status: PolicyStatus; onChange: (s
             <li key={p.slug} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <a href={doc?.hash ?? '#privacy'} className="font-semibold text-[#0077CC] underline">{doc?.title ?? p.slug}</a>
               <span className="text-slate-500">
-                v{p.current_version}
-                {p.requires_acceptance ? (p.accepted_current ? ' · accepted' : ' · needs your acceptance') : ' · notice only'}
+                v{p.current_version}{p.in_force ? '' : ' (draft — not in effect)'}
+                {p.response_kind === 'notice' ? ' · notice'
+                  : p.response_kind === 'acknowledge' ? (p.accepted_current ? ' · read' : ' · please read')
+                  : p.accepted_current ? ' · accepted' : ' · needs your acceptance'}
               </span>
             </li>
           );
@@ -114,7 +117,8 @@ function PoliciesCard({ status, onChange }: { status: PolicyStatus; onChange: (s
       {pending.length > 0 && (
         <button type="button" disabled={busy} onClick={() => run(async () => onChange(await privacy.acceptPolicies(pending.map((p) => p.slug), 'settings')), 'Thank you — recorded.')}
           className="rounded-full bg-[#0088E0] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
-          I have read and accept the updated {pending.map((p) => policyBySlug(p.slug as PolicySlug)?.shortTitle ?? p.slug).join(', ')}
+          {pending.some((p) => p.response_kind === 'accept') ? 'I have read and accept the updated ' : 'I have read the updated '}
+          {pending.map((p) => policyBySlug(p.slug as PolicySlug)?.shortTitle ?? p.slug).join(', ')}
         </button>
       )}
       {feedback}
@@ -122,8 +126,19 @@ function PoliciesCard({ status, onChange }: { status: PolicyStatus; onChange: (s
   );
 }
 
+const WITHDRAWAL_EFFECTS: Record<string, string> = {
+  club_application: 'Switching this off withdraws you from all clubs: your applications are deleted and your memberships end, so you also lose community access.',
+  resume_processing: 'Switching this off deletes your uploaded résumé(s) from applications and from storage.',
+  community_participation: 'Switching this off suspends your community access (reading, posting, presence). Your existing messages stay until you delete them or your account.',
+  marketing_updates: 'Switching this off stops programme e-mails.',
+};
+
 function ConsentsCard({ consents, onChange }: { consents: ConsentState[]; onChange: (c: ConsentState[]) => void }) {
   const { busy, run, feedback } = useAction();
+  const change = (c: ConsentState, next: boolean) => {
+    if (!next && c.purpose !== 'marketing_updates' && !window.confirm(WITHDRAWAL_EFFECTS[c.purpose])) return;
+    void run(async () => onChange(await privacy.setConsent(c.purpose, next, 'privacy_center')), next ? 'Consent recorded.' : 'Consent withdrawn.');
+  };
   return (
     <Card id="pc-consents" title="Your consents" description="Switch each purpose on or off. Withdrawing is as easy as giving consent, and does not affect processing that already happened.">
       <ul className="space-y-3">
@@ -133,12 +148,11 @@ function ConsentsCard({ consents, onChange }: { consents: ConsentState[]; onChan
               <div>
                 <p className="font-bold text-sm text-[#10233F]">{c.title}</p>
                 <p className="text-sm text-slate-600">{c.description}</p>
-                {c.required_for && <p className="text-xs text-slate-500 mt-1">Needed for: {c.required_for}. Switching off stops that feature but nothing else.</p>}
+                {c.granted && <p className="text-xs text-slate-500 mt-1">{WITHDRAWAL_EFFECTS[c.purpose]}</p>}
               </div>
               <label className="inline-flex items-center gap-2 text-sm font-semibold shrink-0">
                 <input type="checkbox" role="switch" aria-checked={c.granted} checked={c.granted} disabled={busy}
-                  onChange={(e) => run(async () => onChange(await privacy.setConsent(c.purpose, e.target.checked, 'privacy_center')),
-                    e.target.checked ? 'Consent recorded.' : 'Consent withdrawn.')}
+                  onChange={(e) => change(c, e.target.checked)}
                   className="h-5 w-5 accent-[#0088E0]" />
                 {c.granted ? 'On' : 'Off'}
               </label>
@@ -163,6 +177,7 @@ function EligibilityCard({ eligibility, onChange }: { eligibility: Eligibility; 
   const { busy, run, feedback } = useAction();
   const [dob, setDob] = useState('');
   const [guardian, setGuardian] = useState({ name: '', email: '', relationship: 'parent' as 'parent' | 'lawful_guardian' });
+  const [code, setCode] = useState('');
   return (
     <Card id="pc-age" title="Age and eligibility">
       {eligibility.mode === 'not_configured' && (
@@ -185,7 +200,7 @@ function EligibilityCard({ eligibility, onChange }: { eligibility: Eligibility; 
         </form>
       )}
       {eligibility.denial === 'verified_parental_consent_required' && (
-        <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void run(async () => { await privacy.requestParentalConsent(guardian.name, guardian.email, guardian.relationship); onChange(); }, 'Request sent. A Teklozy privacy officer will verify your parent or guardian before your account is activated.'); }}>
+        <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void run(async () => { const r = await privacy.requestParentalConsent(guardian.name, guardian.email, guardian.relationship); setCode(r.guardian_code); }, 'Request created.'); }}>
           <p className="text-sm text-slate-700">
             Because you are under 18, a parent or lawful guardian must consent. We will contact them and verify that they are an adult; your own confirmation is not enough.
             {eligibility.parental_consent_status && <strong> Current status: {eligibility.parental_consent_status}.</strong>}
@@ -199,6 +214,13 @@ function EligibilityCard({ eligibility, onChange }: { eligibility: Eligibility; 
             </select>
           </div>
           <button type="submit" disabled={busy} className="rounded-full bg-[#0088E0] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Ask for consent</button>
+          {code && (
+            <div role="status" className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm">
+              <p>Give this code to your parent or guardian. They must sign in to <strong>their own</strong> Teklozy account, open the Privacy Center and enter it under “Consent for a child”. A privacy officer then verifies them before your account is activated.</p>
+              <p className="mt-1 font-mono break-all">{code}</p>
+              <p className="text-xs text-slate-500">Shown once. Requesting again cancels this code.</p>
+            </div>
+          )}
         </form>
       )}
       {eligibility.denial === 'below_minimum_age' && <p className="text-sm text-slate-700">You do not meet the minimum age for Teklozy. You can delete your account below.</p>}
@@ -316,6 +338,41 @@ function NomineeCard() {
   );
 }
 
+function GuardianCard() {
+  const { busy, run, feedback } = useAction();
+  const [code, setCode] = useState('');
+  const [relationship, setRelationship] = useState<'parent' | 'lawful_guardian'>('parent');
+  const [items, setItems] = useState<Awaited<ReturnType<typeof privacy.listMyGuardianConsents>>>([]);
+  const load = useCallback(() => { privacy.listMyGuardianConsents().then(setItems).catch(() => undefined); }, []);
+  useEffect(load, [load]);
+  return (
+    <Card id="pc-guardian" title="Consent for a child (parents and guardians)" description="Only needed if Teklozy admits users under 18. Use your own adult account; a privacy officer then verifies you under an approved procedure. You can withdraw at any time.">
+      <form className="flex flex-wrap gap-2 items-end" onSubmit={(e) => { e.preventDefault(); void run(async () => { await privacy.confirmParentalConsent(code, relationship); setCode(''); load(); }, 'Confirmed. A privacy officer will contact you to complete verification.'); }}>
+        <input aria-label="Code from the child" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Code from your child" className="flex-1 min-w-[200px] rounded-xl border border-slate-200 px-3 py-2 text-sm font-mono" autoComplete="off" />
+        <select aria-label="Your relationship" value={relationship} onChange={(e) => setRelationship(e.target.value as 'parent' | 'lawful_guardian')} className="rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+          <option value="parent">Parent</option>
+          <option value="lawful_guardian">Lawful guardian</option>
+        </select>
+        <button type="submit" disabled={busy || code.trim().length < 16} className="rounded-full bg-[#0088E0] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">I consent</button>
+      </form>
+      {items.length > 0 && (
+        <ul className="divide-y divide-slate-100 text-sm">
+          {items.map((i) => (
+            <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span>{i.relationship.replace('_', ' ')} · {i.status.replace(/_/g, ' ')}</span>
+              {['guardian_confirmed', 'verified'].includes(i.status) && (
+                <button type="button" disabled={busy} onClick={() => { if (window.confirm('Withdraw consent? The child will lose access to applications and the community.')) void run(async () => { await privacy.withdrawParentalConsent(i.id); load(); }, 'Consent withdrawn.'); }}
+                  className="text-xs font-bold text-red-700 underline">Withdraw consent</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {feedback}
+    </Card>
+  );
+}
+
 function DeletionCard({ openRequest, onChange }: { openRequest: PrivacyRequest | null; onChange: () => void }) {
   const { busy, run, feedback } = useAction();
   const [confirm, setConfirm] = useState('');
@@ -328,6 +385,8 @@ function DeletionCard({ openRequest, onChange }: { openRequest: PrivacyRequest |
             Deletion request <span className="font-mono">{openRequest.reference}</span> is <strong>{openRequest.status.replace(/_/g, ' ')}</strong>.
             {openRequest.scheduled_for && openRequest.status === 'scheduled' && ` It will run after ${fmt(openRequest.scheduled_for)}; you can cancel until then.`}
           </p>
+          {openRequest.status === 'on_hold' && <p className="text-slate-600">Part of your data must be kept because of a legal obligation; everything else has been erased.</p>}
+          {openRequest.status === 'awaiting_external' && <p className="text-slate-600">Your data has been erased from our database; stored files and your sign-in account are being removed.</p>}
           {['submitted', 'scheduled'].includes(openRequest.status) && (
             <button type="button" disabled={busy} onClick={() => run(async () => { await privacy.cancelRequest(openRequest.id); onChange(); }, 'Deletion cancelled.')}
               className="rounded-full border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 disabled:opacity-50">Cancel deletion</button>

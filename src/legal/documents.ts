@@ -35,7 +35,7 @@ export interface PolicyDocument {
   sections: PolicySection[];
 }
 
-const VERSION = '1.0.0-draft';
+const VERSION = '1.1.0-draft';
 
 export const TERMS: PolicyDocument = {
   slug: 'terms',
@@ -155,7 +155,7 @@ export const PRIVACY: PolicyDocument = {
         list: [
           'We collect what you give us to apply to clubs, register for events, contact us and take part in the community, plus a small amount of technical data needed to run and secure the service.',
           'Your username is shown to other members. Your e-mail, phone and application details are not shown to other members. Teklozy staff can link your username to your account.',
-          'Messages are visible to the members of the channel or conversation you post in, and to moderators and staff who handle reports. Messages are not end-to-end encrypted.',
+          'Channel messages are visible to members of that channel and its moderators. Direct messages are visible to the two participants; staff see one only if it is reported, or through restricted administrator database access. Messages are not end-to-end encrypted.',
           'We do not sell personal data, show ads, use third-party analytics, or train AI models on your data.',
           'Optional uses (résumé upload, programme e-mails) are off unless you switch them on, and you can switch them off at any time.',
           'You can see, correct, export and delete your data from the Privacy Center.',
@@ -202,8 +202,20 @@ export const PRIVACY: PolicyDocument = {
       id: 'basis',
       heading: '3. Our reasons for processing',
       blocks: [
-        'We process personal data with your consent for each specific purpose (club application processing, community participation, résumé review, programme e-mails), and for certain legitimate uses permitted by law, such as complying with legal obligations, responding to lawful orders, and preventing harm. Accepting the Terms and giving purpose-specific consent are separate steps. Optional purposes are never pre-selected and are never a condition of using the rest of Teklozy.',
-        'You can withdraw a consent at any time in the Privacy Center, as easily as you gave it. Withdrawal does not affect processing that happened before it. If you withdraw consent for community participation, you will not be able to post until you give it again; your existing messages are not automatically deleted — use account deletion or delete them individually.',
+        'We process personal data with your consent for each specific purpose (club application processing, community participation, résumé review, programme e-mails), and for certain legitimate uses permitted by law, such as complying with legal obligations, responding to lawful orders, and preventing harm.',
+        'Three different things are recorded separately: accepting the Terms of Use (our agreement with you), confirming that you have read this Privacy Policy (a record that you were informed — not consent), and your consent to each specific purpose. Optional purposes are never pre-selected and are never a condition of using the rest of Teklozy.',
+        {
+          table: {
+            head: ['If you withdraw consent for…', 'What happens'],
+            rows: [
+              ['Club application processing', 'Pending applications are withdrawn, application records are deleted and your club memberships end (so community access ends too).'],
+              ['Résumé review', 'Your résumé is removed from your applications and the stored file is queued for deletion.'],
+              ['Community participation', 'Your community access (reading, posting, presence) is suspended straight away and live connections are cut. Messages you already posted stay until you delete them or your account.'],
+              ['Programme e-mails', 'No further programme e-mails are sent.'],
+            ],
+          },
+        },
+        'Withdrawal does not affect processing that happened before it, or records we must keep by law (see section 6).',
       ],
     },
     {
@@ -230,8 +242,18 @@ export const PRIVACY: PolicyDocument = {
       id: 'security',
       heading: '5. How we protect data',
       blocks: [
-        'Data is sent over encrypted (HTTPS) connections. Access inside Teklozy is limited by role: for example, reviewers see only applications to their own club, résumé access is logged, and complaint files are visible only to staff who handle complaints. Database rules enforce who can read each record.',
-        'Messages are not end-to-end encrypted; Teklozy\'s systems and authorised staff can access them where needed to operate the service and handle reports. No system is completely secure. If a personal-data breach affects you, we will tell you and the authorities as the law requires.',
+        'Data is sent over encrypted (HTTPS) connections. Access inside Teklozy is limited by role and enforced by database rules:',
+        {
+          list: [
+            'Club reviewers see applications to their own club. Each time a reviewer opens a résumé, the access is logged.',
+            'Club moderators see the channels of their club and reports about them. They do not see your e-mail, phone or application.',
+            'Complaint handlers see the complaints assigned to the complaint desk and the preserved evidence; each case they open is logged. Child sexual abuse material is never displayed to them.',
+            'Privacy officers handle rights requests, parental-consent verification and legal holds.',
+            'A small number of named engineers with database administrator access can technically reach all data in order to operate and repair the service. Changes to staff permissions are recorded in a security log.',
+          ],
+        },
+        'Messages are not end-to-end encrypted. No system is completely secure.',
+        'Security incidents are handled under a written procedure: we contain the problem, assess whose data is affected, report qualifying cyber-security incidents to CERT-In within the 6 hours its directions require, and tell affected people and, from May 2027, the Data Protection Board, as the law requires.',
       ],
     },
     {
@@ -255,11 +277,13 @@ export const PRIVACY: PolicyDocument = {
               ['Consent and policy-acceptance records', 'While your account exists, then proposed: 1 year'],
               ['Registration information after account deletion', '180 days, where Indian law requires it, in restricted storage'],
               ['Event registrations and contact messages', 'Proposed: 1 year after the event or message'],
+              ['Security log (no message content)', 'At least 180 days, as CERT-In requires'],
+              ['Usernames of deleted accounts', 'A one-way fingerprint of the username (not the name itself) for a proposed 90 days, so nobody can take it over to impersonate you'],
               ['Backups', '{{backupRetention}}. Deleted data disappears from backups when they expire; if a backup is ever restored we re-apply deletions before the service resumes.'],
             ],
           },
         },
-        'Data subject to a legal hold (for example, a court order or an open investigation) is kept until the hold ends; each hold has an expiry date and a documented reason.',
+        'Data subject to a legal hold (for example, a court order or an open investigation) is kept until the hold ends. Holds are as narrow as possible (for example, only messages), have a named owner, a documented reason, a review at least every 90 days and an expiry date.',
       ],
     },
     {
@@ -337,7 +361,7 @@ export const GUIDELINES: PolicyDocument = {
       id: 'dms',
       heading: 'Direct messages',
       blocks: [
-        'Direct messages start as requests that the other person can accept, decline or block. Respect a decline. Direct messages are private between participants but are not end-to-end encrypted, and can be reported.',
+        'Direct messages start as requests that the other person can accept, decline or block. Respect a decline. Direct messages are visible only to the two participants. They are not end-to-end encrypted: if one of you reports a message, a copy is shared with the moderators or complaint handlers, and named administrators can reach stored data when operating the service.',
       ],
     },
     {
@@ -420,18 +444,20 @@ export const GRIEVANCE: PolicyDocument = {
       id: 'timelines',
       heading: 'How quickly we respond',
       blocks: [
-        'Every complaint receives a reference number immediately. Target response times follow the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021 as amended up to February 2026:',
+        'Every complaint receives a reference number and a private tracking code immediately. You need both to check progress without signing in; we store only a fingerprint of the code and cannot show it again. Time limits follow the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021, as amended up to February 2026, and run from when we receive your complaint:',
         {
           table: {
-            head: ['Complaint', 'Action within'],
+            head: ['Complaint', 'Time limit', 'Rule'],
             rows: [
-              ['Intimate images, nudity or sexual content of you shared without consent, including edited or AI-generated images; impersonation of you', '2 hours'],
-              ['Requests to remove other unlawful content (harassment, privacy invasion, doxxing, deceptive synthetic media and similar)', '36 hours'],
-              ['Other complaints, including copyright, account and privacy complaints', 'Acknowledged within 24 hours; resolved within 7 days'],
+              ['Content showing you (or someone you act for) nude, partly nude or in a sexual act, or impersonating you, including morphed or AI-made images', 'Action within 2 hours', 'r.3(2)(b)'],
+              ['Requests to remove other unlawful content — harassment, privacy invasion, doxxing, content harmful to children, impersonation of someone else, deceptive synthetic media', 'Resolved within 36 hours', 'r.3(2)(a)(i), proviso'],
+              ['Copyright and other intellectual-property complaints, account, privacy and other complaints', 'Acknowledged within 24 hours; resolved within 7 days', 'r.3(2)(a)(i)'],
             ],
           },
         },
-        'Content reported in the most urgent categories may be hidden immediately while a person reviews it. Every decision is made by a person, who records the reason. We tell you the outcome and, where we have acted on your content, how to ask for a review.',
+        'For child sexual abuse material we aim to act within 2 hours and report it to the authorities as the law requires.',
+        'If you report a message that shows you in an intimate way, it may be hidden at once while a person reviews it. To limit misuse, this needs a signed-in account that can see the message and your confirmation that it shows you (or someone you act for), and it happens at most a few times a day per person. The message is preserved as evidence, and restored if the report is unfounded.',
+        'Every decision is made by a person, who records the reason. We tell you the outcome; where we act on someone\'s content we tell them what we did and how to ask for a review. To appeal a decision, file a complaint in the category "Account, membership or moderation complaint" and give the original reference.',
       ],
     },
     {
@@ -479,15 +505,17 @@ export const PRIVACY_RIGHTS: PolicyDocument = {
       id: 'deletion',
       heading: 'What account deletion does',
       blocks: [
-        'When you ask to delete your account, deletion is scheduled after a 7-day window during which you can cancel. {{tbc:Confirm the length of the cancellation window.}} After that:',
+        'When you ask to delete your account, deletion is scheduled after a proposed 7-day window during which you can cancel; the date is shown in the Privacy Center. The window protects you if someone else gets into your account, or if you change your mind. {{tbc:Operator to confirm the length of the cancellation window.}} After that:',
         {
           list: [
             'Your profile, username, applications, résumés, memberships, age declaration, nominee and settings are deleted.',
             'Messages you wrote are replaced with "deleted" placeholders and their text, files and reactions are removed. Other people\'s messages — including their replies to you — remain, because they belong to them.',
-            'Your username is held for a period so nobody can impersonate you.',
+            'A one-way fingerprint of your username (not the username itself) is kept for a proposed 90 days so nobody can take it over to impersonate you.',
+            'Messages that mention you keep their text, because they belong to their authors, but they no longer link to you.',
             'Reports you made stay on record without your name. Complaint records follow their retention period.',
             'Where Indian law requires, your registration information is kept in restricted storage for 180 days and then deleted.',
-            'Data under a legal hold is kept until the hold ends.',
+            'Data under a legal hold is kept until the hold ends. A hold can cover only part of your data; everything else is still deleted, and the request shows as paused until the hold ends.',
+            'Uploaded files are deleted from storage and your sign-in account is removed; the request shows as completed only after both are confirmed.',
             'Backups expire on their own schedule ({{backupRetention}}); if a backup is ever restored, deletions are re-applied.',
           ],
         },
@@ -526,11 +554,11 @@ export const CHILDREN: PolicyDocument = {
       heading: 'If Teklozy admits users under 18',
       blocks: [{
         list: [
-          'A parent or lawful guardian must give consent, and we verify that they are an identifiable adult — for example through a DigiLocker-based token or details already verified with us — before the young person can apply or join the community. A young person ticking a box is not enough.',
+          'A parent or lawful guardian must give consent from their own adult Teklozy account, using a one-time code from the young person. A Teklozy privacy officer then checks that they are an identifiable adult under a verification procedure approved in advance — for example a DigiLocker virtual token — and records only a reference to that check. A young person ticking a box is never enough, and the officer cannot verify a request they are party to.',
           'We do not ask for identity documents by default.',
           'Young users cannot receive or send direct messages and cannot opt in to promotional e-mails.',
           'We do not track young users\' behaviour or show them targeted advertising.',
-          'A parent or guardian can ask to see the data, withdraw consent or delete the account through the Grievance page (category "Request from a parent or guardian").',
+          'A parent or guardian can withdraw consent at any time from their own Privacy Center; the young person then loses access to applications and the community. They can also ask to see the data or delete the account through the Grievance page (category "Request from a parent or guardian").',
         ],
       }],
     },
