@@ -17,7 +17,7 @@ export interface Eligibility {
   declared: boolean;
   is_minor: boolean;
   denial: EligibilityDenial;
-  parental_consent_status: 'pending' | 'verified' | 'rejected' | 'withdrawn' | null;
+  parental_consent_status: 'pending' | 'guardian_confirmed' | 'verified' | 'rejected' | 'withdrawn' | null;
 }
 
 export interface PolicyStatus {
@@ -25,6 +25,8 @@ export interface PolicyStatus {
     slug: string;
     current_version: string;
     effective_date: string | null;
+    in_force: boolean;
+    response_kind: 'accept' | 'acknowledge' | 'notice';
     requires_acceptance: boolean;
     accepted_current: boolean;
     last_accepted_version: string | null;
@@ -45,7 +47,7 @@ export interface PrivacyRequest {
   id: string;
   reference: string;
   request_type: 'access' | 'correction' | 'erasure' | 'consent_help' | 'nomination' | 'other';
-  status: 'submitted' | 'in_progress' | 'scheduled' | 'completed' | 'rejected' | 'cancelled';
+  status: 'submitted' | 'in_progress' | 'scheduled' | 'on_hold' | 'awaiting_external' | 'completed' | 'rejected' | 'cancelled';
   details: string | null;
   scheduled_for: string | null;
   due_at: string;
@@ -57,6 +59,9 @@ export interface PrivacyRequest {
 
 export interface GrievanceAck {
   reference: string;
+  /** Shown once; only its hash is stored. Needed (with the reference) to check status without signing in. */
+  tracking_token: string;
+  hidden_pending_review: boolean;
   category: string;
   status: string;
   acknowledge_due_at: string;
@@ -65,7 +70,6 @@ export interface GrievanceAck {
 
 export interface GrievanceStatus {
   reference: string;
-  category: string;
   status: string;
   created_at: string;
   resolve_due_at: string;
@@ -80,6 +84,10 @@ export interface GrievanceCategory {
   acknowledge_hours: number;
   resolve_hours: number;
   priority: 'urgent' | 'high' | 'normal';
+  provision?: string | null;
+  clock_event?: string | null;
+  internal_target_hours?: number | null;
+  requires_subject_attestation?: boolean;
 }
 
 export class PrivacyError extends Error {
@@ -95,6 +103,8 @@ export class PrivacyError extends Error {
 
 const TOKEN_MESSAGES: Record<string, string> = {
   eligibility_policy_not_configured: 'New sign-ups are paused while Teklozy finalises its eligibility policy.',
+  policies_not_in_effect: 'New sign-ups are paused until Teklozy publishes reviewed, effective Terms and Privacy Policy.',
+  privacy_notice_acknowledgement_required: 'Please read the Privacy Policy and confirm you have read it.',
   age_declaration_required: 'Confirm your date of birth to continue.',
   below_minimum_age: 'You do not meet the minimum age to use this service.',
   verified_parental_consent_required: 'A parent or lawful guardian must complete verification first.',
@@ -140,7 +150,12 @@ export const setConsent = (purpose: ConsentState['purpose'], granted: boolean, s
 export const getEligibility = () => rpc<Eligibility>('get_my_eligibility');
 export const declareBirthDate = (isoDate: string) => rpc<Eligibility>('declare_birth_date', { p_birth_date: isoDate });
 export const requestParentalConsent = (guardianName: string, guardianEmail: string, relationship: 'parent' | 'lawful_guardian') =>
-  rpc<string>('request_parental_consent', { p_guardian_name: guardianName, p_guardian_email: guardianEmail, p_relationship: relationship });
+  rpc<{ id: string; guardian_code: string }>('request_parental_consent', { p_guardian_name: guardianName, p_guardian_email: guardianEmail, p_relationship: relationship });
+export const confirmParentalConsent = (code: string, relationship: 'parent' | 'lawful_guardian') =>
+  rpc<{ id: string; status: string }>('confirm_parental_consent', { p_guardian_code: code, p_relationship: relationship });
+export const withdrawParentalConsent = (id: string) => rpc<void>('withdraw_parental_consent', { p_id: id });
+export const listMyGuardianConsents = () =>
+  rpc<Array<{ id: string; status: string; confirmed_at: string | null; verified_at: string | null; relationship: string }>>('list_my_guardian_consents');
 
 // Rights -----------------------------------------------------------------------------
 export const listMyRequests = () => rpc<PrivacyRequest[]>('list_my_privacy_requests');
@@ -148,7 +163,7 @@ export const submitPrivacyRequest = (type: Exclude<PrivacyRequest['request_type'
   rpc<PrivacyRequest>('submit_privacy_request', { p_type: type, p_details: details });
 export const requestErasure = (reason: string | null) => rpc<PrivacyRequest>('request_account_erasure', { p_reason: reason });
 export const cancelRequest = (id: string) => rpc<PrivacyRequest>('cancel_privacy_request', { p_request_id: id });
-export const exportMyData = () => rpc<Record<string, unknown>>('export_my_data');
+export const exportMyData = () => rpc<Record<string, unknown>>('export_my_data_v2');
 export const correctDetails = (fullName: string, institution: string) =>
   rpc<{ full_name: string; institution_name: string }>('correct_my_personal_details', { p_full_name: fullName, p_institution_name: institution });
 export const setNominee = (name: string | null, relationship: string, email: string) =>
@@ -159,8 +174,8 @@ export async function listGrievanceCategories(): Promise<GrievanceCategory[]> {
   if (!isSupabaseConfigured) throw new PrivacyError('The complaint service is not configured in this environment.', undefined, 'not_configured');
   const { data, error } = await requireSupabase()
     .from('grievance_categories')
-    .select('key, label, acknowledge_hours, resolve_hours, priority')
-    .neq('key', 'lawful_order')
+    .select('key, label, acknowledge_hours, resolve_hours, priority, provision, clock_event, internal_target_hours, requires_subject_attestation')
+    .eq('staff_only', false)
     .order('acknowledge_hours', { ascending: true });
   if (error) throw toPrivacyError(error);
   return (data ?? []) as GrievanceCategory[];
@@ -173,6 +188,8 @@ export const submitGrievance = (input: {
   subjectUsername?: string | null;
   reporterName?: string | null;
   reporterEmail?: string | null;
+  subjectAttested?: boolean;
+  appealReference?: string | null;
 }) =>
   rpc<GrievanceAck>('submit_grievance', {
     p_category: input.category,
@@ -182,9 +199,11 @@ export const submitGrievance = (input: {
     p_subject_username: input.subjectUsername ?? null,
     p_reporter_name: input.reporterName ?? null,
     p_reporter_email: input.reporterEmail ?? null,
+    p_subject_attested: input.subjectAttested ?? false,
+    p_appeal_reference: input.appealReference ?? null,
   });
-export const getGrievanceStatus = (reference: string, email: string | null) =>
-  rpc<GrievanceStatus | null>('get_grievance_status', { p_reference: reference, p_email: email });
+export const getGrievanceStatus = (reference: string, trackingToken: string | null) =>
+  rpc<GrievanceStatus | null>('get_grievance_status', { p_reference: reference, p_tracking_token: trackingToken });
 export const listMyGrievances = () => rpc<Array<Omit<GrievanceStatus, 'events' | 'resolved_at'>>>('list_my_grievances');
 
 // Staff (permission-checked on the server) -------------------------------------------------
@@ -195,13 +214,20 @@ export interface GrievanceQueueItem {
   priority: 'urgent' | 'high' | 'normal';
   status: string;
   created_at: string;
+  clock_started_at: string;
   acknowledge_due_at: string;
   resolve_due_at: string;
+  target_due_at: string | null;
   overdue: boolean;
-  assigned_to: string | null;
+  escalated: boolean;
+  assigned: boolean;
+  assigned_to_me: boolean;
   has_message: boolean;
+  is_appeal: boolean;
 }
-export const listGrievanceCases = (status: string | null = null) => rpc<GrievanceQueueItem[]>('list_grievance_cases', { p_status: status });
+export const listGrievanceCases = (status: string | null = null) =>
+  rpc<{ cases: GrievanceQueueItem[]; undelivered_notifications: number }>('list_grievance_cases', { p_status: status });
+export const assignGrievanceCase = (id: string, assignee: string | null) => rpc<void>('assign_grievance_case', { p_case_id: id, p_assignee: assignee });
 export const getGrievanceCase = (id: string) => rpc<Record<string, unknown>>('get_grievance_case', { p_case_id: id });
 export const updateGrievanceCase = (input: {
   id: string;

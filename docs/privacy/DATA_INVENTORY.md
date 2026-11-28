@@ -50,3 +50,17 @@ No analytics, advertising SDKs, fingerprinting or AI training pipelines exist in
 - Client metrics no longer store `user_id`.
 - Résumé access requires a logged, 5-minute grant per reviewer (`authorize_resume_access`). The admin portal now requests the grant only when a reviewer clicks “View Resume”.
 - Fonts are self-hosted (no request to Google on page load).
+
+## Added by migration 0009 (audit hardening)
+
+| # | Data | Purpose | Visible to | Store | Retention category |
+|---|------|---------|------------|-------|--------------------|
+| 26 | `security_events`: event type, actor id, subject id, object reference, small details (no content, no credentials, no IP) | Security accountability, CERT-In | Service role / engineers | Postgres | `security_events` (≥180 d) |
+| 27 | `community_access_blocks` (user id, reason) | Enforce consent withdrawal / eligibility on every read path | Service role | Postgres | Removed when cause ends or on erasure |
+| 28 | `storage_deletion_queue` (bucket, path, owner id) | Retryable deletion of files | Service role | Postgres | `storage_deletion_queue` |
+| 29 | `notification_outbox` (kind, recipient user id or complainant e-mail, reference — no content) | Reference-only notices | Service role | Postgres | `notification_outbox`; pending rows of erased users deleted |
+| 30 | `grievance_evidence` (message snapshot, attachment paths, author id) | Preservation under IT Rules r.3(1)(g) | Grievance handlers via logged case view (never for CSAM) | Postgres + private storage | `grievance_evidence` (≥180 d after closure) |
+| 31 | `parental_consents` additions: guardian user id, **hash** of guardian code, procedure id, evidence reference | Verifiable parental consent | Privacy officer; guardian sees own | Postgres | Until erasure / withdrawal |
+| 32 | `verification_procedures`, `restore_test_runs` | Governance records | Policy managers / service role | Postgres | Not personal data (restore runs hold an operator name) |
+| 33 | `username_holds` now stores only a SHA-256 of the username | Anti-impersonation | Service role | Postgres | 90 d (proposed) |
+| 34 | Grievance `tracking_token_sha256` (hash only) | Status lookup without e-mail | — | Postgres | With case |

@@ -54,7 +54,7 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [yearFilter, setYearFilter] = useState<string>('all');
   const [skillFilter, setSkillFilter] = useState<string>('all');
-  const [proficiencyFilter, setProficiencyFilter] = useState<string>('all');
+  const [proficiencyFilter, setProficiencyFilter] = useState<SkillProficiency | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Active applicant drawer
@@ -168,7 +168,7 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
     status: statusFilter as any,
     currentYear: yearFilter,
     skillName: skillFilter,
-    proficiency: proficiencyFilter as any,
+    proficiency: proficiencyFilter,
     searchQuery,
   });
 

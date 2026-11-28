@@ -15,11 +15,13 @@ Backups are provided by Supabase (daily backups / point-in-time recovery dependi
    `copy (select * from public.erasure_ledger) to stdout with csv` (via SQL editor / psql as service role).
 3. Restore via the Supabase dashboard.
 4. Re-import the exported ledger rows (`insert … on conflict (user_id) do nothing`).
-5. Run `select public.reapply_erasures_after_restore();` as service role. It erases every ledger user whose rows reappeared and returns storage paths.
-6. Delete returned storage paths and re-delete auth users (run `process-privacy-jobs` or the same calls manually).
-7. Re-check: `select count(*) from public.community_profiles p join public.erasure_ledger e using (user_id);` must be 0.
+5. Run `select public.record_restore_test('production' | 'staging', '<backup id>', '<backup time>', '<your name>', '<notes>');` as service role. It re-applies every erasure in the ledger (storage objects are re-queued in `storage_deletion_queue`), records an auditable row in `restore_test_runs` (`passed` = no erased profile left) and lists Auth users that reappeared.
+6. Delete the listed Auth users (Dashboard → Authentication, or run `process-privacy-jobs`, which drains the storage queue).
+7. Confirm `restore_test_runs.passed = true`.
 8. Resume jobs; record the restore in the incident log.
 
 ## Restore test (quarterly)
 
-Use a Supabase branch or a separate project: restore the latest backup, run steps 4–7 with a test account erased after the backup time, and confirm it stays erased. Record date, backup id, result. **Not yet performed** — required before launch.
+Use a Supabase branch or a separate project: restore the latest backup, run steps 4–7 with a test account erased after the backup time, and confirm it stays erased.
+
+**Status:** the procedure is verified **locally** by `backend/supabase/tests/restore.test.mjs` (physical copy of a PostgreSQL data directory, erasure after the copy, restore, ledger re-import, replay; recorded in `restore_test_runs` with environment `local_test`). **No Supabase backup has been restored** — that requires access to the project and, for a branch, paid branching approval.

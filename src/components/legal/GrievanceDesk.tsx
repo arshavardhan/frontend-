@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
 import * as privacy from '../../lib/privacyService';
+import { getCurrentUser } from '../../lib/supabase';
 import type { GrievanceQueueItem } from '../../lib/privacyService';
 
 const fmt = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
@@ -21,7 +22,12 @@ type CaseDetail = {
   reporter_name: string | null;
   reporter: { username: string | null } | null;
   subject: { username: string | null } | null;
-  message: { id: string; content: string; created_at: string; deleted_at: string | null; quarantined_at: string | null; is_direct_message: boolean } | null;
+  message: { id: string; content: string | null; created_at: string; deleted_at: string | null; quarantined_at: string | null; is_direct_message: boolean } | null;
+  evidence: Array<{ captured_at: string; reason: string; content: string | null; attachments: number }>;
+  notifications: Array<{ kind: string; status: string; attempts: number; last_error: string | null }>;
+  clock_started_at: string;
+  target_due_at: string | null;
+  authority_reference: string | null;
   legal_hold: boolean;
   resolve_due_at: string;
   decision: string | null;
@@ -36,12 +42,15 @@ type CaseDetail = {
  */
 export const GrievanceDesk: React.FC = () => {
   const [queue, setQueue] = useState<GrievanceQueueItem[] | null>(null);
+  const [undelivered, setUndelivered] = useState(0);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<CaseDetail | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setQueue(await privacy.listGrievanceCases(null));
+      const res = await privacy.listGrievanceCases(null);
+      setQueue(res.cases);
+      setUndelivered(res.undelivered_notifications);
       setError('');
     } catch (e) {
       setError(privacy.toPrivacyError(e).message);
@@ -67,6 +76,11 @@ export const GrievanceDesk: React.FC = () => {
           <h2 id="desk-queue" className="text-lg font-black text-[#10233F]">Open cases ({queue.length})</h2>
           <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1 text-sm font-semibold text-slate-600"><RefreshCw size={14} /> Refresh</button>
         </div>
+        {undelivered > 0 && (
+          <p role="status" className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-100 rounded-lg px-2 py-1">
+            {undelivered} notification{undelivered === 1 ? '' : 's'} could not be delivered. Complainants still see updates with their reference and tracking code.
+          </p>
+        )}
         {queue.length === 0 && <p className="text-sm text-slate-500">No open cases.</p>}
         <ul className="divide-y divide-slate-100">
           {queue.map((c) => (
@@ -77,6 +91,9 @@ export const GrievanceDesk: React.FC = () => {
                   <span className="font-mono text-xs">{c.reference}</span>
                   <span className="text-slate-600">{c.category.replace(/_/g, ' ')}</span>
                   {c.overdue && <span className="inline-flex items-center gap-1 text-xs font-bold text-red-700"><AlertTriangle size={12} /> overdue</span>}
+                  {c.escalated && <span className="text-xs font-bold text-red-700">escalated</span>}
+                  {c.is_appeal && <span className="text-xs font-bold text-violet-700">appeal</span>}
+                  <span className="text-xs text-slate-500">{c.assigned_to_me ? 'mine' : c.assigned ? 'assigned' : 'unassigned'}</span>
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">{c.status.replace(/_/g, ' ')} · due {fmt(c.resolve_due_at)}</p>
               </button>
@@ -124,7 +141,22 @@ function CaseEditor({ detail, onSaved }: { detail: CaseDetail; onSaved: () => Pr
     <section aria-labelledby="desk-case" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
       <div>
         <h2 id="desk-case" className="text-lg font-black text-[#10233F]">Case {detail.reference}</h2>
-        <p className="text-sm text-slate-500">{detail.category.replace(/_/g, ' ')} · {detail.status.replace(/_/g, ' ')} · due {fmt(detail.resolve_due_at)}</p>
+        <p className="text-sm text-slate-500">
+          {detail.category.replace(/_/g, ' ')} · {detail.status.replace(/_/g, ' ')} · clock started {fmt(detail.clock_started_at)} · statutory due {fmt(detail.resolve_due_at)}
+          {detail.target_due_at && ` · internal target ${fmt(detail.target_due_at)}`}
+        </p>
+        <div className="mt-2 flex gap-2">
+          <button type="button" onClick={async () => {
+              try {
+                const me = await getCurrentUser();
+                await privacy.assignGrievanceCase(detail.id, me?.id ?? null);
+                await onSaved();
+              } catch (e) {
+                setError(privacy.toPrivacyError(e).message);
+              }
+            }}
+            className="rounded-full border border-slate-200 px-3 py-1 text-xs font-bold text-slate-700">Assign to me</button>
+        </div>
         {detail.legal_hold && <p className="mt-1 text-sm font-bold text-amber-900">A legal hold applies to the account involved. Do not delete records outside this workflow.</p>}
       </div>
       <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-1 text-sm">
@@ -146,6 +178,22 @@ function CaseEditor({ detail, onSaved }: { detail: CaseDetail; onSaved: () => Pr
             <p className="whitespace-pre-wrap text-slate-800">{detail.message.content || '(no text)'}</p>
           )}
         </div>
+      )}
+      {detail.evidence.length > 0 && (
+        <details className="rounded-xl border border-slate-200 p-3 text-sm">
+          <summary className="cursor-pointer font-semibold">Preserved evidence ({detail.evidence.length}) — opening a case is logged</summary>
+          <ul className="mt-2 space-y-2">
+            {detail.evidence.map((e, i) => (
+              <li key={i} className="text-xs text-slate-600">
+                {fmt(e.captured_at)} · {e.reason.replace(/_/g, ' ')} · {e.attachments} attachment(s)
+                {e.content !== null ? <p className="mt-1 whitespace-pre-wrap text-slate-800">{e.content}</p> : <p className="mt-1 italic">Content withheld for this category.</p>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {detail.notifications.some((n) => n.status !== 'sent') && (
+        <p className="text-xs text-amber-900">Notification delivery: {detail.notifications.map((n) => `${n.kind.replace(/_/g, ' ')} – ${n.status}${n.last_error ? ` (${n.last_error})` : ''}`).join('; ')}</p>
       )}
       <form onSubmit={save} className="space-y-3">
         <div className="grid sm:grid-cols-2 gap-2">

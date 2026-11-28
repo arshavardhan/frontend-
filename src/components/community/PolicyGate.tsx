@@ -25,7 +25,8 @@ export const PolicyGate: React.FC = () => {
   }, []);
 
   if (!status) return null;
-  const pending = status.policies.filter((p) => p.requires_acceptance && !p.accepted_current && LABELS[p.slug]);
+  // Only Terms/Guidelines block posting; an updated Privacy notice is shown to read.
+  const pending = status.policies.filter((p) => p.response_kind !== 'notice' && p.requires_acceptance && !p.accepted_current && LABELS[p.slug]);
 
   if (pending.length > 0) {
     return (
@@ -40,7 +41,7 @@ export const PolicyGate: React.FC = () => {
                 <a href={LABELS[p.slug].href} target="_blank" rel="noopener" className="font-bold underline">{LABELS[p.slug].title}</a>
               </React.Fragment>
             ))}
-            . Please review the changes. You can keep reading, but you need to accept them to post.
+            . Please review the changes.{pending.some((p) => p.response_kind === 'accept') ? ' You can keep reading, but you need to accept the Terms/Guidelines changes to post.' : ''}
           </p>
           <button type="button" disabled={busy} onClick={async () => {
             setBusy(true);
@@ -53,7 +54,7 @@ export const PolicyGate: React.FC = () => {
               setBusy(false);
             }
           }} className="rounded-full bg-[#10233F] px-4 py-1.5 text-xs font-bold text-white disabled:opacity-50">
-            I have read and accept
+            {pending.some((p) => p.response_kind === 'accept') ? 'I have read and accept' : 'I have read this'}
           </button>
           {error && <p role="alert" className="basis-full text-xs text-red-700">{error}</p>}
         </div>

@@ -161,6 +161,7 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
   // optional purposes are separate and never pre-selected.
   const [consentGiven, setConsentGiven] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
+  const [readPrivacy, setReadPrivacy] = useState(false);
   const [applicationConsent, setApplicationConsent] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   // STEP 6: optional résumé consent, recorded before any upload.
@@ -306,8 +307,8 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
   // Submit Handler
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!acceptTerms || !applicationConsent || !consentGiven) {
-      setErrorMessage('Please accept the Terms and Privacy Policy, consent to application processing and confirm the declaration.');
+    if (!acceptTerms || !readPrivacy || !applicationConsent || !consentGiven) {
+      setErrorMessage('Please accept the Terms, confirm you have read the Privacy Policy, consent to application processing and confirm the declaration.');
       return;
     }
 
@@ -1393,7 +1394,11 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
                       </div>
                       <label className="flex items-start gap-3 cursor-pointer select-none">
                         <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} className="mt-1 h-4 w-4 rounded border-slate-300 text-[#0088E0]" />
-                        <span className="text-xs text-slate-600 leading-relaxed">I have read and accept the Terms of Use and the Privacy Policy.</span>
+                        <span className="text-xs text-slate-600 leading-relaxed">I accept the Terms of Use.</span>
+                      </label>
+                      <label className="flex items-start gap-3 cursor-pointer select-none">
+                        <input type="checkbox" checked={readPrivacy} onChange={(e) => setReadPrivacy(e.target.checked)} className="mt-1 h-4 w-4 rounded border-slate-300 text-[#0088E0]" />
+                        <span className="text-xs text-slate-600 leading-relaxed">I have read the Privacy Policy. (This records that you were informed; it is not consent.)</span>
                       </label>
                       <label className="flex items-start gap-3 cursor-pointer select-none">
                         <input type="checkbox" checked={applicationConsent} onChange={(e) => setApplicationConsent(e.target.checked)} className="mt-1 h-4 w-4 rounded border-slate-300 text-[#0088E0]" />

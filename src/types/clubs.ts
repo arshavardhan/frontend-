@@ -169,7 +169,8 @@ export interface StudentSegregationFilters {
   primaryInterest?: string;
   secondaryInterest?: string;
   skillName?: string;
-  proficiency?: SkillProficiency;
+  /** 'all' is the admin filter's "any level" sentinel. */
+  proficiency?: SkillProficiency | 'all';
   currentYear?: string;
   experienceLevel?: string;
   status?: ClubApplicationStatus;
