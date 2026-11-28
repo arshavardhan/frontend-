@@ -13,7 +13,7 @@ const migrationsDir = path.resolve(here, '../../migrations');
 const stubsFile = path.resolve(here, 'supabase_stubs.sql');
 const fixturesFile = path.resolve(here, '../../seed/dev_fixtures.sql');
 
-export async function startDatabase({ port = 5600 + Math.floor(Math.random() * 300), withFixtures = false, poolMax = 250, postgresFlags = [] } = {}) {
+export async function startDatabase({ port = 5600 + Math.floor(Math.random() * 300), withFixtures = false, eligibility = { mode: 'adults_only', minimum_age: 18 }, poolMax = 250, postgresFlags = [] } = {}) {
   const dataDir = path.join(os.tmpdir(), `teklozy-pg-${process.pid}-${Date.now()}`);
   const server = new EmbeddedPostgres({
     databaseDir: dataDir,
@@ -41,12 +41,20 @@ export async function startDatabase({ port = 5600 + Math.floor(Math.random() * 3
     }
   }
   if (withFixtures) await admin.query(fs.readFileSync(fixturesFile, 'utf8'));
+  // The migrations ship with the eligibility policy deliberately unset (new
+  // sign-ups blocked). Feature tests run under an adults-only policy; privacy
+  // tests switch modes explicitly.
+  if (eligibility) {
+    await admin.query(`update public.platform_settings set value = $1::jsonb where key = 'eligibility'`, [JSON.stringify(eligibility)]);
+  }
 
   const pool = new pg.Pool({ ...config, max: poolMax });
   // Idle clients are terminated when the server stops; that is expected.
   pool.on('error', () => {});
 
-  async function createUser(email, { role = 'student', confirmed = true } = {}) {
+  // onboard=true simulates a user who completed the age, policy and consent
+  // steps (inserted directly; the flows themselves are covered by privacy tests).
+  async function createUser(email, { role = 'student', confirmed = true, onboard = true, birthDate = '2000-01-01' } = {}) {
     const { rows } = await admin.query(
       `insert into auth.users (email, email_confirmed_at, raw_user_meta_data)
        values ($1, case when $2 then now() else null end, jsonb_build_object('requested_role', 'student', 'full_name', $1::text))
@@ -55,6 +63,16 @@ export async function startDatabase({ port = 5600 + Math.floor(Math.random() * 3
     );
     const id = rows[0].id;
     if (role !== 'student') await admin.query('update public.profiles set role = $2 where id = $1', [id, role]);
+    if (onboard) {
+      await admin.query(
+        `insert into public.age_declarations (user_id, birth_date) values ($1, $2);
+         insert into public.policy_acceptances (user_id, policy_slug, policy_version, context)
+           select $1, s, public.current_policy_version(s), 'application' from unnest(array['terms','privacy','community_guidelines']) s;
+         insert into public.consent_records (user_id, purpose_key, action, notice_slug, notice_version, source)
+           select $1, p, 'granted', 'privacy', public.current_policy_version('privacy'), 'application'
+             from unnest(array['club_application','resume_processing','community_participation']) p;`.replace(/\$1/g, `'${id}'`).replace(/\$2/g, `'${birthDate}'`),
+      );
+    }
     return { id, email };
   }
 

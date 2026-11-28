@@ -63,6 +63,7 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
   const [reviewerName, setReviewerName] = useState('Admissions Committee');
   const [isUpdating, setIsUpdating] = useState(false);
   const [resumeDownloadUrl, setResumeDownloadUrl] = useState<string | null>(null);
+  const [resumeError, setResumeError] = useState('');
 
   // Tab: 'applicants' | 'memberships' | 'announcements'
   const [viewTab, setViewTab] = useState<'applicants' | 'announcements'>('applicants');
@@ -89,16 +90,24 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
     loadData();
   }, []);
 
-  // When active app changes, prepare secure resume view URL
+  // Résumé access is requested only on click so every view is a deliberate,
+  // logged access (authorize_resume_access).
   useEffect(() => {
-    if (activeApp) {
-      getSecureResumeViewUrl(activeApp.resumeStoragePath)
-        .then((url) => setResumeDownloadUrl(url))
-        .catch(() => setResumeDownloadUrl(null));
-    } else {
-      setResumeDownloadUrl(null);
-    }
+    setResumeDownloadUrl(null);
+    setResumeError('');
   }, [activeApp]);
+
+  const openResume = async () => {
+    if (!activeApp) return;
+    setResumeError('');
+    try {
+      const url = await getSecureResumeViewUrl(activeApp.id);
+      setResumeDownloadUrl(url);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      setResumeError((err as Error).message);
+    }
+  };
 
   const handleStatusChange = async (
     appId: string,
@@ -686,18 +695,24 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
                 </div>
               </div>
 
-              {resumeDownloadUrl ? (
-                <a
-                  href={resumeDownloadUrl}
-                  download={activeApp.resumeFileName || 'Resume.pdf'}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-4 py-2 bg-[#0088E0] hover:bg-[#0077CC] text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-xs"
-                >
-                  <Download size={13} /> View Resume
-                </a>
+              {activeApp.resumeStoragePath ? (
+                <div className="text-right">
+                  <button
+                    type="button"
+                    onClick={() => void openResume()}
+                    className="px-4 py-2 bg-[#0088E0] hover:bg-[#0077CC] text-white font-bold text-xs rounded-xl inline-flex items-center gap-1.5 shadow-xs"
+                  >
+                    <Download size={13} /> View Resume
+                  </button>
+                  {resumeDownloadUrl && (
+                    <a href={resumeDownloadUrl} target="_blank" rel="noopener noreferrer" className="block mt-1 text-[10px] text-[#0077CC] underline">
+                      Open again (link expires in 2 minutes · access logged)
+                    </a>
+                  )}
+                  {resumeError && <span role="alert" className="block mt-1 text-[10px] text-red-600">{resumeError}</span>}
+                </div>
               ) : (
-                <span className="text-xs text-slate-400 italic">Resume pending upload</span>
+                <span className="text-xs text-slate-400 italic">No résumé provided</span>
               )}
             </div>
 

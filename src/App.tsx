@@ -13,9 +13,12 @@ import { OpportunitiesPage } from './components/pages/OpportunitiesPage';
 import { TeklozyPreloader } from './components/ui/TeklozyPreloader';
 import { HackathonFloatingNotification } from './components/ui/HackathonFloatingNotification';
 import { useTeklozyJourney } from './hooks/useTeklozyJourney';
+import { legalViewFromHash, type LegalView } from './legal/routes';
 
 // The community app is code-split so the landing page bundle stays small.
 const CommunityPage = lazy(() => import('./components/community/CommunityPage'));
+// Policy pages, Privacy Center and the grievance desk are code-split too.
+const LegalPage = lazy(() => import('./components/legal/LegalPage'));
 
 export default function App() {
   const [isLoading, setIsLoading] = useState(true);
@@ -26,8 +29,12 @@ export default function App() {
     }
     return 'discover';
   });
-  const [currentView, setCurrentView] = useState<'home' | 'login' | 'team' | 'events' | 'clubs' | 'opportunities' | 'community'>(() => {
+  const [legalView, setLegalView] = useState<LegalView | null>(() =>
+    typeof window !== 'undefined' ? legalViewFromHash(window.location.hash) : null,
+  );
+  const [currentView, setCurrentView] = useState<'home' | 'login' | 'team' | 'events' | 'clubs' | 'opportunities' | 'community' | 'legal'>(() => {
     if (typeof window !== 'undefined') {
+      if (legalViewFromHash(window.location.hash)) return 'legal';
       const path = window.location.pathname;
       const hash = window.location.hash;
       if (path === '/login' || hash === '#login') return 'login';
@@ -56,7 +63,12 @@ export default function App() {
     const handleUrlChange = () => {
       const hash = window.location.hash;
       const path = window.location.pathname;
-      if (path === '/login' || hash === '#login') {
+      const legal = legalViewFromHash(hash);
+      if (legal) {
+        setLegalView(legal);
+        setCurrentView('legal');
+        window.scrollTo({ top: 0 });
+      } else if (path === '/login' || hash === '#login') {
         setCurrentView('login');
       } else if (path === '/team' || hash === '#team') {
         setCurrentView('team');
@@ -243,6 +255,14 @@ export default function App() {
         onOpenContact={() => setShowContactModal(true)}
         onOpenCommunity={navigateToCommunity}
       />
+    );
+  }
+
+  if (currentView === 'legal' && legalView) {
+    return (
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading…</div>}>
+        <LegalPage view={legalView} onNavigateHome={navigateToHome} onOpenLogin={navigateToLogin} />
+      </Suspense>
     );
   }
 

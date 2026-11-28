@@ -45,6 +45,16 @@ const FRIENDLY: Record<string, string> = {
   invalid_username_format: 'Use 3–24 letters, numbers or underscores.',
 };
 
+const PRIVACY_GATES: Record<string, string> = {
+  policy_acceptance_required: 'Review and accept the updated Terms and Community Guidelines (banner above) to keep posting.',
+  consent_required: 'You withdrew consent to community participation. Re-enable it in the Privacy Center to post.',
+  eligibility_policy_not_configured: 'New community sign-ups are paused while Teklozy finalises its eligibility policy.',
+  age_declaration_required: 'Confirm your date of birth in the Privacy Center to continue.',
+  below_minimum_age: 'You do not meet the minimum age to use the community.',
+  verified_parental_consent_required: 'A parent or guardian must complete verification before you can join.',
+  username_reserved: 'That username is reserved.',
+};
+
 export function toCommunityError(error: unknown, fallback = 'Something went wrong. Please try again.'): CommunityError {
   if (error instanceof CommunityError) return error;
   const e = (error ?? {}) as { message?: string; code?: string; hint?: string; status?: number; name?: string };
@@ -61,6 +71,8 @@ export function toCommunityError(error: unknown, fallback = 'Something went wron
     return new CommunityError('rate_limited', e.hint || 'You are doing that too quickly. Please wait a few seconds.', code);
   }
   const token = message.split(/[\s:]/)[0];
+  // Privacy gates raised by the server carry an actionable hint.
+  if (PRIVACY_GATES[token]) return new CommunityError('forbidden', e.hint || PRIVACY_GATES[token], code);
   if (FRIENDLY[token]) {
     const kind: CommunityErrorKind =
       token === 'timed_out' ? 'timed_out'
