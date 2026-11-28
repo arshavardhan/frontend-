@@ -5,10 +5,12 @@
   "description": "Behavioral database tests: applies all migrations to a throwaway PostgreSQL 17 server and exercises RLS, RPCs and concurrency.",
   "scripts": {
     "test": "node --test --test-concurrency=1 --test-timeout=600000 *.test.mjs",
-    "load": "node load/db-load.mjs"
+    "load": "node load/db-load.mjs",
+    "load:realtime": "node load/realtime-load.mjs"
   },
   "devDependencies": {
     "embedded-postgres": "17.12.0-beta.19",
-    "pg": "^8.16.0"
+    "pg": "^8.16.0",
+    "@supabase/supabase-js": "^2.119.2"
   }
 }

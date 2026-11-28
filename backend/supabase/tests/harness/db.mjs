@@ -13,7 +13,7 @@ const migrationsDir = path.resolve(here, '../../migrations');
 const stubsFile = path.resolve(here, 'supabase_stubs.sql');
 const fixturesFile = path.resolve(here, '../../seed/dev_fixtures.sql');
 
-export async function startDatabase({ port = 5600 + Math.floor(Math.random() * 300), withFixtures = false } = {}) {
+export async function startDatabase({ port = 5600 + Math.floor(Math.random() * 300), withFixtures = false, poolMax = 250, postgresFlags = [] } = {}) {
   const dataDir = path.join(os.tmpdir(), `teklozy-pg-${process.pid}-${Date.now()}`);
   const server = new EmbeddedPostgres({
     databaseDir: dataDir,
@@ -23,7 +23,7 @@ export async function startDatabase({ port = 5600 + Math.floor(Math.random() * 3
     persistent: false,
     onLog: () => {},
     onError: () => {},
-    postgresFlags: ['-c', 'max_connections=300'],
+    postgresFlags: ['-c', 'max_connections=300', ...postgresFlags],
   });
   await server.initialise();
   await server.start();
@@ -42,7 +42,9 @@ export async function startDatabase({ port = 5600 + Math.floor(Math.random() * 3
   }
   if (withFixtures) await admin.query(fs.readFileSync(fixturesFile, 'utf8'));
 
-  const pool = new pg.Pool({ ...config, max: 250 });
+  const pool = new pg.Pool({ ...config, max: poolMax });
+  // Idle clients are terminated when the server stops; that is expected.
+  pool.on('error', () => {});
 
   async function createUser(email, { role = 'student', confirmed = true } = {}) {
     const { rows } = await admin.query(
@@ -108,5 +110,5 @@ export async function startDatabase({ port = 5600 + Math.floor(Math.random() * 3
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 
-  return { admin, pool, config, createUser, as, rpc, rpcRows, stop };
+  return { admin, pool, config, createUser, as, rpc, rpcRows, stop, server, dataDir };
 }

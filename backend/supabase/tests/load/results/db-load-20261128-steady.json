@@ -1,0 +1,455 @@
+{
+  "env": {
+    "host": "2 vCPU (Intel(R) Xeon(R) Processor @ 2.10GHz), 8 GiB RAM",
+    "postgres": "embedded PostgreSQL 17.12, default config + max_connections=300",
+    "pool": 60,
+    "duration_s": 20,
+    "node": "v22.23.5"
+  },
+  "results": [
+    {
+      "scenario": "distributed",
+      "users": 500,
+      "seconds": 20,
+      "ops": {
+        "ramp:get_messages_initial": {
+          "ok": 500,
+          "err": 0,
+          "per_s": 25,
+          "p50_ms": 4.7,
+          "p95_ms": 9.7,
+          "p99_ms": 27.2,
+          "max_ms": 41,
+          "errors": {}
+        },
+        "send_message": {
+          "ok": 372,
+          "err": 0,
+          "per_s": 18.6,
+          "p50_ms": 3.8,
+          "p95_ms": 7.6,
+          "p99_ms": 13.1,
+          "max_ms": 21,
+          "errors": {}
+        },
+        "get_messages_page": {
+          "ok": 469,
+          "err": 0,
+          "per_s": 23.5,
+          "p50_ms": 4.5,
+          "p95_ms": 8.9,
+          "p99_ms": 11.7,
+          "max_ms": 21,
+          "errors": {}
+        },
+        "signal_typing": {
+          "ok": 104,
+          "err": 0,
+          "per_s": 5.2,
+          "p50_ms": 2.6,
+          "p95_ms": 5.1,
+          "p99_ms": 9.5,
+          "max_ms": 11,
+          "errors": {}
+        },
+        "list_club_channels": {
+          "ok": 100,
+          "err": 0,
+          "per_s": 5,
+          "p50_ms": 3.8,
+          "p95_ms": 8.3,
+          "p99_ms": 10.3,
+          "max_ms": 17,
+          "errors": {}
+        },
+        "mark_read": {
+          "ok": 111,
+          "err": 0,
+          "per_s": 5.6,
+          "p50_ms": 1.9,
+          "p95_ms": 4,
+          "p99_ms": 6.5,
+          "max_ms": 7,
+          "errors": {}
+        }
+      },
+      "host_cpu_busy_pct": 12.8,
+      "peak_rss_mb_generator": 78,
+      "load_generator_cpu_seconds": 1.3,
+      "totals_after": {
+        "messages": 1372,
+        "realtime_events": 587
+      }
+    },
+    {
+      "scenario": "crowded",
+      "users": 500,
+      "seconds": 20,
+      "ops": {
+        "ramp:get_messages_initial": {
+          "ok": 500,
+          "err": 0,
+          "per_s": 25,
+          "p50_ms": 4.5,
+          "p95_ms": 8.2,
+          "p99_ms": 12.5,
+          "max_ms": 23,
+          "errors": {}
+        },
+        "get_messages_page": {
+          "ok": 497,
+          "err": 0,
+          "per_s": 24.9,
+          "p50_ms": 4.5,
+          "p95_ms": 8.7,
+          "p99_ms": 14.7,
+          "max_ms": 40,
+          "errors": {}
+        },
+        "send_message": {
+          "ok": 343,
+          "err": 0,
+          "per_s": 17.2,
+          "p50_ms": 3.9,
+          "p95_ms": 8.4,
+          "p99_ms": 20.7,
+          "max_ms": 40,
+          "errors": {}
+        },
+        "list_club_channels": {
+          "ok": 104,
+          "err": 0,
+          "per_s": 5.2,
+          "p50_ms": 4.1,
+          "p95_ms": 9.1,
+          "p99_ms": 10.3,
+          "max_ms": 16,
+          "errors": {}
+        },
+        "signal_typing": {
+          "ok": 97,
+          "err": 0,
+          "per_s": 4.9,
+          "p50_ms": 2.6,
+          "p95_ms": 5.2,
+          "p99_ms": 7,
+          "max_ms": 7,
+          "errors": {}
+        },
+        "mark_read": {
+          "ok": 99,
+          "err": 0,
+          "per_s": 5,
+          "p50_ms": 2.1,
+          "p95_ms": 5.9,
+          "p99_ms": 13.2,
+          "max_ms": 13,
+          "errors": {}
+        }
+      },
+      "host_cpu_busy_pct": 13.4,
+      "peak_rss_mb_generator": 94,
+      "load_generator_cpu_seconds": 1,
+      "totals_after": {
+        "messages": 1343,
+        "realtime_events": 539
+      }
+    },
+    {
+      "scenario": "mixed",
+      "users": 500,
+      "seconds": 20,
+      "ops": {
+        "ramp:get_messages_initial": {
+          "ok": 500,
+          "err": 0,
+          "per_s": 25,
+          "p50_ms": 4.6,
+          "p95_ms": 9.6,
+          "p99_ms": 14.8,
+          "max_ms": 31,
+          "errors": {}
+        },
+        "send_message": {
+          "ok": 1021,
+          "err": 0,
+          "per_s": 51.1,
+          "p50_ms": 3.6,
+          "p95_ms": 8.1,
+          "p99_ms": 12.3,
+          "max_ms": 66,
+          "errors": {}
+        },
+        "signal_typing": {
+          "ok": 199,
+          "err": 0,
+          "per_s": 10,
+          "p50_ms": 2.4,
+          "p95_ms": 8.3,
+          "p99_ms": 17.4,
+          "max_ms": 35,
+          "errors": {}
+        },
+        "mark_read": {
+          "ok": 304,
+          "err": 0,
+          "per_s": 15.2,
+          "p50_ms": 1.9,
+          "p95_ms": 5,
+          "p99_ms": 12.9,
+          "max_ms": 54,
+          "errors": {}
+        },
+        "get_messages_page": {
+          "ok": 599,
+          "err": 0,
+          "per_s": 30,
+          "p50_ms": 4.4,
+          "p95_ms": 9.7,
+          "p99_ms": 19.7,
+          "max_ms": 37,
+          "errors": {}
+        },
+        "list_club_channels": {
+          "ok": 202,
+          "err": 0,
+          "per_s": 10.1,
+          "p50_ms": 3.8,
+          "p95_ms": 8.3,
+          "p99_ms": 16.8,
+          "max_ms": 31,
+          "errors": {}
+        }
+      },
+      "host_cpu_busy_pct": 18,
+      "peak_rss_mb_generator": 94,
+      "load_generator_cpu_seconds": 1.2,
+      "totals_after": {
+        "messages": 2021,
+        "realtime_events": 1524
+      }
+    },
+    {
+      "scenario": "distributed",
+      "users": 1000,
+      "seconds": 20,
+      "ops": {
+        "ramp:get_messages_initial": {
+          "ok": 1000,
+          "err": 0,
+          "per_s": 50,
+          "p50_ms": 4.5,
+          "p95_ms": 10.5,
+          "p99_ms": 33.9,
+          "max_ms": 69,
+          "errors": {}
+        },
+        "send_message": {
+          "ok": 705,
+          "err": 0,
+          "per_s": 35.3,
+          "p50_ms": 3.6,
+          "p95_ms": 8.7,
+          "p99_ms": 13.1,
+          "max_ms": 25,
+          "errors": {}
+        },
+        "get_messages_page": {
+          "ok": 899,
+          "err": 0,
+          "per_s": 45,
+          "p50_ms": 4.3,
+          "p95_ms": 8.7,
+          "p99_ms": 12,
+          "max_ms": 30,
+          "errors": {}
+        },
+        "signal_typing": {
+          "ok": 245,
+          "err": 0,
+          "per_s": 12.3,
+          "p50_ms": 2.4,
+          "p95_ms": 6.3,
+          "p99_ms": 9.2,
+          "max_ms": 17,
+          "errors": {}
+        },
+        "mark_read": {
+          "ok": 230,
+          "err": 0,
+          "per_s": 11.5,
+          "p50_ms": 1.8,
+          "p95_ms": 4.6,
+          "p99_ms": 8.4,
+          "max_ms": 12,
+          "errors": {}
+        },
+        "list_club_channels": {
+          "ok": 193,
+          "err": 0,
+          "per_s": 9.7,
+          "p50_ms": 3.7,
+          "p95_ms": 8.3,
+          "p99_ms": 11.5,
+          "max_ms": 17,
+          "errors": {}
+        }
+      },
+      "host_cpu_busy_pct": 22.1,
+      "peak_rss_mb_generator": 98,
+      "load_generator_cpu_seconds": 1.4,
+      "totals_after": {
+        "messages": 1705,
+        "realtime_events": 1180
+      }
+    },
+    {
+      "scenario": "crowded",
+      "users": 1000,
+      "seconds": 20,
+      "ops": {
+        "ramp:get_messages_initial": {
+          "ok": 1000,
+          "err": 0,
+          "per_s": 50,
+          "p50_ms": 4.1,
+          "p95_ms": 8.5,
+          "p99_ms": 16.5,
+          "max_ms": 34,
+          "errors": {}
+        },
+        "send_message": {
+          "ok": 688,
+          "err": 0,
+          "per_s": 34.4,
+          "p50_ms": 3.6,
+          "p95_ms": 7.9,
+          "p99_ms": 12.1,
+          "max_ms": 24,
+          "errors": {}
+        },
+        "get_messages_page": {
+          "ok": 914,
+          "err": 0,
+          "per_s": 45.7,
+          "p50_ms": 4.3,
+          "p95_ms": 8.9,
+          "p99_ms": 12.8,
+          "max_ms": 24,
+          "errors": {}
+        },
+        "mark_read": {
+          "ok": 202,
+          "err": 0,
+          "per_s": 10.1,
+          "p50_ms": 1.8,
+          "p95_ms": 4,
+          "p99_ms": 5.3,
+          "max_ms": 6,
+          "errors": {}
+        },
+        "list_club_channels": {
+          "ok": 191,
+          "err": 0,
+          "per_s": 9.6,
+          "p50_ms": 3.9,
+          "p95_ms": 7.3,
+          "p99_ms": 10.7,
+          "max_ms": 15,
+          "errors": {}
+        },
+        "signal_typing": {
+          "ok": 227,
+          "err": 0,
+          "per_s": 11.4,
+          "p50_ms": 2.4,
+          "p95_ms": 7.1,
+          "p99_ms": 19.5,
+          "max_ms": 22,
+          "errors": {}
+        }
+      },
+      "host_cpu_busy_pct": 20.4,
+      "peak_rss_mb_generator": 98,
+      "load_generator_cpu_seconds": 1.3,
+      "totals_after": {
+        "messages": 1688,
+        "realtime_events": 1117
+      }
+    },
+    {
+      "scenario": "mixed",
+      "users": 1000,
+      "seconds": 20,
+      "ops": {
+        "ramp:get_messages_initial": {
+          "ok": 1000,
+          "err": 0,
+          "per_s": 50,
+          "p50_ms": 4.3,
+          "p95_ms": 9.4,
+          "p99_ms": 13,
+          "max_ms": 27,
+          "errors": {}
+        },
+        "send_message": {
+          "ok": 1993,
+          "err": 0,
+          "per_s": 99.7,
+          "p50_ms": 3.7,
+          "p95_ms": 10.5,
+          "p99_ms": 20.1,
+          "max_ms": 70,
+          "errors": {}
+        },
+        "get_messages_page": {
+          "ok": 1214,
+          "err": 0,
+          "per_s": 60.7,
+          "p50_ms": 4.7,
+          "p95_ms": 11.2,
+          "p99_ms": 20.3,
+          "max_ms": 67,
+          "errors": {}
+        },
+        "list_club_channels": {
+          "ok": 405,
+          "err": 0,
+          "per_s": 20.3,
+          "p50_ms": 4.4,
+          "p95_ms": 10.1,
+          "p99_ms": 16.9,
+          "max_ms": 80,
+          "errors": {}
+        },
+        "signal_typing": {
+          "ok": 423,
+          "err": 0,
+          "per_s": 21.2,
+          "p50_ms": 2.4,
+          "p95_ms": 8.8,
+          "p99_ms": 17.3,
+          "max_ms": 48,
+          "errors": {}
+        },
+        "mark_read": {
+          "ok": 663,
+          "err": 0,
+          "per_s": 33.2,
+          "p50_ms": 1.8,
+          "p95_ms": 6.8,
+          "p99_ms": 11.8,
+          "max_ms": 19,
+          "errors": {}
+        }
+      },
+      "host_cpu_busy_pct": 31.7,
+      "peak_rss_mb_generator": 101,
+      "load_generator_cpu_seconds": 2,
+      "totals_after": {
+        "messages": 2993,
+        "realtime_events": 3079
+      }
+    }
+  ]
+}

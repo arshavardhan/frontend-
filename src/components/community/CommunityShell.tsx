@@ -133,31 +133,35 @@ export const CommunityShell: React.FC<Props> = ({ me, isStaff, onSessionExpired 
   }, [refreshUnread]);
 
   // Personal topic: mentions, DM activity, read-state sync across tabs/devices, access changes.
+  // Handlers go through a ref so switching clubs does not reconnect this socket.
+  const personalHandlers = useRef({ refreshUnread, loadConversations, loadClubs, loadChannels });
+  personalHandlers.current = { refreshUnread, loadConversations, loadClubs, loadChannels };
   useEffect(() => {
+    const h = () => personalHandlers.current;
     const connection = new TopicConnection(
       async () => `u:${me.user_id}`,
       {
         onEvent: (event) => {
-          if (event === 'mention' || event === 'read_state') void refreshUnread();
+          if (event === 'mention' || event === 'read_state') void h().refreshUnread();
           if (event === 'dm_request' || event === 'dm_activity' || event === 'dm_accepted') {
-            void loadConversations();
-            void refreshUnread();
+            void h().loadConversations();
+            void h().refreshUnread();
           }
           if (event === 'access_changed' || event === 'sanction') {
-            void loadClubs();
-            void loadChannels();
+            void h().loadClubs();
+            void h().loadChannels();
           }
         },
         onResync: () => {
-          void refreshUnread();
-          void loadConversations();
+          void h().refreshUnread();
+          void h().loadConversations();
         },
       },
       'personal',
     );
     connection.start();
     return () => connection.stop();
-  }, [me.user_id, refreshUnread, loadConversations, loadClubs, loadChannels]);
+  }, [me.user_id]);
 
   // Flush aggregated client metrics.
   useEffect(() => {
@@ -172,7 +176,12 @@ export const CommunityShell: React.FC<Props> = ({ me, isStaff, onSessionExpired 
     };
   }, []);
 
-  const scope: Scope | null = view.kind === 'channel' ? { channelId: view.id } : view.kind === 'dm' ? { conversationId: view.id } : null;
+  const viewKey = view.kind === 'channel' || view.kind === 'dm' ? `${view.kind}:${view.id}` : view.kind;
+  const scope: Scope | null = useMemo(
+    () => (view.kind === 'channel' ? { channelId: view.id } : view.kind === 'dm' ? { conversationId: view.id } : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [viewKey],
+  );
   const activeChannel = view.kind === 'channel' ? channels.find((c) => c.id === view.id) : undefined;
   const activeConversation = view.kind === 'dm' ? conversations.find((c) => c.id === view.id) : undefined;
 

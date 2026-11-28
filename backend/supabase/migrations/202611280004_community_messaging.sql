@@ -712,14 +712,21 @@ declare
   v_uid uuid := auth.uid();
 begin
   if v_uid is null then perform public.raise_denial('forbidden'); end if;
+  -- Resolve the caller's role once per club, then filter channels in one pass
+  -- (avoids re-running the role/permission functions for every channel).
   return jsonb_build_object(
     'channels', coalesce((
+      with my_clubs as (
+        select c.id as club_id, public.club_community_role(c.id, v_uid) as role from public.clubs c
+      )
       select jsonb_agg(jsonb_build_object('channel_id', ch.id, 'club_id', ch.club_id,
                                           'unread_count', public.unread_count(v_uid, ch.id, null),
                                           'mention_count', public.mention_count(v_uid, ch.id)))
       from public.community_channels ch
-      where ch.archived_at is null and public.club_community_role(ch.club_id, v_uid) is not null
-        and public.can_read_channel(ch.id, v_uid)), '[]'::jsonb),
+      join my_clubs mc on mc.club_id = ch.club_id and mc.role is not null
+      where ch.archived_at is null
+        and (not ch.is_private or mc.role in ('owner', 'moderator', 'staff')
+             or exists (select 1 from public.channel_members cm where cm.channel_id = ch.id and cm.user_id = v_uid))), '[]'::jsonb),
     'conversations', coalesce((
       select jsonb_agg(jsonb_build_object('conversation_id', d.id, 'unread_count', public.unread_count(v_uid, null, d.id)))
       from public.direct_conversations d

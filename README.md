@@ -84,3 +84,9 @@ npm test
 ```
 
 Before production deployment, run the build and test commands locally after `npm install`, then test the site at mobile (360–430px), tablet (768–1024px) and desktop widths.
+
+## Clubs Communication Platform
+
+Approved club members can open Discord-style club channels and direct messages at `#community`.
+Architecture, setup, API/Realtime contracts, permission matrix, testing and load-testing results:
+[docs/community/README.md](docs/community/README.md).

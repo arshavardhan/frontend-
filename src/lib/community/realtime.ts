@@ -21,6 +21,7 @@ export interface ConnectionHandlers {
 }
 
 const MAX_BACKOFF_MS = 30000;
+const REKEY_JITTER_MS = 5000;
 
 export class TopicConnection {
   private channel: RealtimeChannel | null = null;
@@ -109,8 +110,12 @@ export class TopicConnection {
     channel.on('broadcast', { event: '*' }, (message: { event: string; payload: Record<string, unknown> }) => {
       if (generation !== this.generation) return;
       if (message.event === 'rekey') {
-        // Topic key rotated (someone lost access). Re-authorise and rejoin.
-        this.restart();
+        // Topic key rotated (someone lost access). Re-authorise and rejoin after
+        // a random delay so a crowded channel does not reconnect all at once.
+        this.teardown();
+        if (this.retryTimer) clearTimeout(this.retryTimer);
+        this.setStatus('reconnecting', 'rekey');
+        this.retryTimer = setTimeout(() => this.restart(), Math.floor(Math.random() * REKEY_JITTER_MS));
         return;
       }
       this.handlers.onEvent(message.event, message.payload ?? {});
