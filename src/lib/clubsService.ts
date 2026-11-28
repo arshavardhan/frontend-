@@ -6,7 +6,7 @@ import {
   StudentSegregationFilters,
   ApplicantSkill,
 } from '../types/clubs';
-import { getValidSession, isSupabaseConfigured } from './supabase';
+import { getValidSession, requireSupabase, supabase } from './supabase';
 
 import devClubImg from '../assets/images/community/community-1.webp';
 import aiClubImg from '../assets/images/community/community-2.webp';
@@ -14,12 +14,9 @@ import designClubImg from '../assets/images/community/community-4.webp';
 import cyberClubImg from '../assets/images/community/community-7.webp';
 import innoClubImg from '../assets/images/community/community-8.webp';
 
-const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-
 const CLUBS_STORAGE_KEY = 'teklozy_clubs_cache_v2';
-const APPLICATIONS_STORAGE_KEY = 'teklozy_club_applications_v2';
-const MEMBERSHIPS_STORAGE_KEY = 'teklozy_club_memberships_v2';
+const LEGACY_APPLICATIONS_STORAGE_KEY = 'teklozy_club_applications_v2';
+const LEGACY_MEMBERSHIPS_STORAGE_KEY = 'teklozy_club_memberships_v2';
 
 export const INITIAL_CLUBS: TeklozyClub[] = [
   {
@@ -459,6 +456,9 @@ export const INITIAL_CLUBS: TeklozyClub[] = [
   },
 ];
 
+// The club catalog is public marketing content; caching it in localStorage is a
+// disposable convenience. Applications and memberships are NEVER stored in the
+// browser: PostgreSQL is the source of truth for them.
 export function loadClubs(): TeklozyClub[] {
   if (typeof window === 'undefined') return INITIAL_CLUBS;
   try {
@@ -468,7 +468,7 @@ export function loadClubs(): TeklozyClub[] {
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
     }
   } catch {
-    // ignore
+    // ignore corrupt cache
   }
   return INITIAL_CLUBS;
 }
@@ -478,110 +478,63 @@ export function saveClubs(clubs: TeklozyClub[]): void {
   try {
     window.localStorage.setItem(CLUBS_STORAGE_KEY, JSON.stringify(clubs));
   } catch {
-    // ignore
+    // ignore quota errors
   }
 }
 
-export function loadApplications(): ClubApplication[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(APPLICATIONS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {
-    // ignore
-  }
-  return [];
-}
-
-export function saveApplications(apps: ClubApplication[]): void {
+/**
+ * Removes application/membership records written by earlier versions of the
+ * site. They were never verified and must not be shown or imported as real
+ * records. See docs/community/MEMBERSHIP_RECONCILIATION.md.
+ */
+export function discardLegacyBrowserRecords(): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(APPLICATIONS_STORAGE_KEY, JSON.stringify(apps));
+    window.localStorage.removeItem(LEGACY_APPLICATIONS_STORAGE_KEY);
+    window.localStorage.removeItem(LEGACY_MEMBERSHIPS_STORAGE_KEY);
   } catch {
     // ignore
   }
 }
 
-export function loadMemberships(): ClubMembership[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(MEMBERSHIPS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {
-    // ignore
-  }
-  return [];
-}
-
-export function saveMemberships(memberships: ClubMembership[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(MEMBERSHIPS_STORAGE_KEY, JSON.stringify(memberships));
-  } catch {
-    // ignore
-  }
-}
-
-export function generateApplicationId(): string {
-  const rand = Math.floor(10000 + Math.random() * 90000);
-  return `TK-CLB-2026-${rand}`;
-}
-
-export function generateMembershipId(clubSlug: string): string {
-  const prefix = clubSlug.slice(0, 3).toUpperCase();
-  const rand = Math.floor(1000 + Math.random() * 9000);
-  return `TK-MBR-${prefix}-${rand}`;
+function mapClubRow(r: any, fallback?: TeklozyClub): TeklozyClub {
+  return {
+    id: r.id,
+    slug: r.slug,
+    name: r.name,
+    tagline: r.tagline || fallback?.tagline || '',
+    description: r.description || fallback?.description || '',
+    iconName: r.icon_name || fallback?.iconName || 'Code2',
+    accentColor: r.accent_color || fallback?.accentColor || '#0088E0',
+    bannerGradient: r.banner_gradient || fallback?.bannerGradient || 'from-blue-600 to-indigo-700',
+    imageUrl: fallback?.imageUrl,
+    rating: fallback?.rating,
+    difficulty: fallback?.difficulty,
+    category: r.category || fallback?.category || 'General',
+    isPublished: Boolean(r.is_published),
+    isApplicationOpen: Boolean(r.is_application_open),
+    applicationDeadline: r.application_deadline || fallback?.applicationDeadline || '',
+    mission: r.mission || fallback?.mission || '',
+    objectives: r.objectives?.length ? r.objectives : fallback?.objectives || [],
+    keyFocusAreas: r.key_focus_areas?.length ? r.key_focus_areas : fallback?.keyFocusAreas || [],
+    skillsDeveloped: r.skills_developed?.length ? r.skills_developed : fallback?.skillsDeveloped || [],
+    exampleActivities: r.example_activities?.length ? r.example_activities : fallback?.exampleActivities || [],
+    sampleProjects: r.sample_projects?.length ? r.sample_projects : fallback?.sampleProjects || [],
+    expectedParticipation: r.expected_participation || fallback?.expectedParticipation || '',
+    membershipRequirements: r.membership_requirements?.length ? r.membership_requirements : fallback?.membershipRequirements || [],
+    announcements: r.announcements?.length ? r.announcements : fallback?.announcements || [],
+    activeMembersCount: r.active_members_count || fallback?.activeMembersCount || 0,
+  };
 }
 
 export async function getClubs(): Promise<TeklozyClub[]> {
   const local = loadClubs();
-  if (isSupabaseConfigured) {
-    try {
-      const response = await fetch(`${SUPABASE_URL}/rest/v1/clubs?select=*&order=name.asc`, {
-        headers: { apikey: SUPABASE_ANON_KEY },
-      });
-      if (response.ok) {
-        const rows = await response.json();
-        if (Array.isArray(rows) && rows.length > 0) {
-          const mapped: TeklozyClub[] = rows.map((r: any) => ({
-            id: r.id,
-            slug: r.slug,
-            name: r.name,
-            tagline: r.tagline || '',
-            description: r.description || '',
-            iconName: r.icon_name || 'Code2',
-            accentColor: r.accent_color || '#0088E0',
-            bannerGradient: r.banner_gradient || 'from-blue-600 to-indigo-700',
-            category: r.category || 'General',
-            isPublished: Boolean(r.is_published),
-            isApplicationOpen: Boolean(r.is_application_open),
-            applicationDeadline: r.application_deadline || '',
-            mission: r.mission || '',
-            objectives: r.objectives || [],
-            keyFocusAreas: r.key_focus_areas || [],
-            skillsDeveloped: r.skills_developed || [],
-            exampleActivities: r.example_activities || [],
-            sampleProjects: r.sample_projects || [],
-            expectedParticipation: r.expected_participation || '',
-            membershipRequirements: r.membership_requirements || [],
-            announcements: r.announcements || [],
-            activeMembersCount: r.active_members_count || 0,
-          }));
-          saveClubs(mapped);
-          return mapped;
-        }
-      }
-    } catch {
-      // fallback
-    }
-  }
-  return local;
+  if (!supabase) return local;
+  const { data, error } = await supabase.from('clubs').select('*').order('name', { ascending: true });
+  if (error || !Array.isArray(data) || data.length === 0) return local;
+  const mapped = data.map((r: any) => mapClubRow(r, INITIAL_CLUBS.find((c) => c.id === r.id)));
+  saveClubs(mapped);
+  return mapped;
 }
 
 export async function getClubBySlug(slug: string): Promise<TeklozyClub | null> {
@@ -589,305 +542,187 @@ export async function getClubBySlug(slug: string): Promise<TeklozyClub | null> {
   return clubs.find((c) => c.slug === slug || c.id === slug) || null;
 }
 
-export async function submitClubApplication(
-  input: Omit<ClubApplication, 'id' | 'createdAt' | 'updatedAt' | 'status'>
-): Promise<ClubApplication> {
-  const existing = loadApplications();
-
-  // Check duplicate application for same email + club
-  const duplicate = existing.find(
-    (a) => a.clubId === input.clubId && a.email.toLowerCase() === input.email.toLowerCase()
-  );
-  if (duplicate) {
-    throw new Error(`You have already submitted an application for ${input.clubName}. Your application ID is ${duplicate.id}.`);
-  }
-
-  const id = generateApplicationId();
-  const now = new Date().toISOString();
-  const application: ClubApplication = {
-    ...input,
-    id,
-    status: 'Submitted',
-    createdAt: now,
-    updatedAt: now,
-    reviewerNotes: [],
+function mapApplicationRow(r: any): ClubApplication {
+  return {
+    id: r.id,
+    clubId: r.club_id,
+    clubName: r.club_name,
+    studentId: r.student_id ?? undefined,
+    fullName: r.full_name,
+    email: r.email,
+    phone: r.phone,
+    dateOfBirth: r.date_of_birth ?? undefined,
+    college: r.college,
+    degree: r.degree,
+    branch: r.branch,
+    currentYear: r.current_year,
+    graduationYear: r.graduation_year,
+    location: r.location,
+    currentCourse: r.current_course,
+    specialization: r.specialization,
+    relevantCoursework: r.relevant_coursework,
+    cgpaOrPercentage: r.cgpa_or_percentage ?? undefined,
+    academicProjectsSummary: r.academic_projects_summary,
+    certifications: r.certifications,
+    clubSpecificInterests: r.club_specific_interests || [],
+    primaryInterest: r.primary_interest,
+    secondaryInterests: r.secondary_interests || [],
+    reasonForJoining: r.reason_for_joining,
+    learningGoals: r.learning_goals,
+    expectedContributions: r.expected_contributions,
+    skills: r.skills || [],
+    projects: r.projects || [],
+    hackathonExperience: r.hackathon_experience,
+    communityExperience: r.community_experience ?? undefined,
+    leadershipExperience: r.leadership_experience ?? undefined,
+    resumeFileName: r.resume_file_name ?? undefined,
+    resumeFileSize: r.resume_file_size ?? undefined,
+    resumeStoragePath: r.resume_storage_path ?? undefined,
+    hoursPerWeek: r.hours_per_week,
+    preferredDays: r.preferred_days || [],
+    workModePreference: r.work_mode_preference,
+    willingnessMeetings: Boolean(r.willingness_meetings),
+    willingnessCollaboration: Boolean(r.willingness_collaboration),
+    availabilityNotes: r.availability_notes ?? undefined,
+    status: r.status,
+    consentGiven: Boolean(r.consent_given),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    reviewerNotes: r.reviewer_notes || [],
+    membershipId: r.membership_id ?? undefined,
+    membershipIssuedAt: r.membership_issued_at ?? undefined,
   };
-
-  const updated = [application, ...existing];
-  saveApplications(updated);
-
-  // Attempt Supabase insert if configured
-  if (isSupabaseConfigured) {
-    try {
-      const session = await getValidSession();
-      const token = session?.access_token || SUPABASE_ANON_KEY;
-      await fetch(`${SUPABASE_URL}/rest/v1/club_applications`, {
-        method: 'POST',
-        headers: {
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          Prefer: 'return=minimal',
-        },
-        body: JSON.stringify({
-          id,
-          club_id: input.clubId,
-          club_name: input.clubName,
-          full_name: input.fullName,
-          email: input.email.toLowerCase(),
-          phone: input.phone,
-          date_of_birth: input.dateOfBirth || null,
-          college: input.college,
-          degree: input.degree,
-          branch: input.branch,
-          current_year: input.currentYear,
-          graduation_year: input.graduationYear,
-          location: input.location,
-          current_course: input.currentCourse,
-          specialization: input.specialization,
-          relevant_coursework: input.relevantCoursework,
-          cgpa_or_percentage: input.cgpaOrPercentage || null,
-          academic_projects_summary: input.academicProjectsSummary,
-          certifications: input.certifications,
-          club_specific_interests: input.clubSpecificInterests,
-          primary_interest: input.primaryInterest,
-          secondary_interests: input.secondaryInterests,
-          reason_for_joining: input.reasonForJoining,
-          learning_goals: input.learningGoals,
-          expected_contributions: input.expectedContributions,
-          skills: input.skills,
-          projects: input.projects,
-          hackathon_experience: input.hackathonExperience,
-          community_experience: input.communityExperience || null,
-          leadership_experience: input.leadershipExperience || null,
-          resume_file_name: input.resumeFileName || null,
-          resume_file_size: input.resumeFileSize || null,
-          resume_storage_path: input.resumeStoragePath || null,
-          hours_per_week: input.hoursPerWeek,
-          preferred_days: input.preferredDays,
-          work_mode_preference: input.workModePreference,
-          willingness_meetings: input.willingnessMeetings,
-          willingness_collaboration: input.willingnessCollaboration,
-          availability_notes: input.availabilityNotes || null,
-          status: 'Submitted',
-          consent_given: input.consentGiven,
-        }),
-      });
-    } catch (err) {
-      console.warn('Supabase application sync error, stored locally:', err);
-    }
-  }
-
-  return application;
 }
 
-export async function getStudentClubApplications(email?: string): Promise<ClubApplication[]> {
-  const apps = loadApplications();
-  if (!email) return apps;
-  return apps.filter((a) => a.email.toLowerCase() === email.toLowerCase());
+function mapMembershipRow(r: any): ClubMembership {
+  return {
+    id: r.id,
+    membershipId: r.membership_id,
+    clubId: r.club_id,
+    clubName: r.club_name,
+    studentId: r.student_id ?? undefined,
+    studentName: r.student_name,
+    studentEmail: r.student_email,
+    college: r.college,
+    role: r.role,
+    communityRole: r.community_role,
+    joinedAt: r.joined_at,
+    status: r.status,
+  };
 }
 
-export async function getStudentMemberships(email?: string): Promise<ClubMembership[]> {
-  const memberships = loadMemberships();
-  if (!email) return memberships;
-  return memberships.filter((m) => m.studentEmail.toLowerCase() === email.toLowerCase());
+/** Turns PostgREST / RPC errors into actionable messages. */
+export function describeServerError(error: { message?: string; code?: string; hint?: string } | null, fallback: string): string {
+  if (!error) return fallback;
+  const message = error.message || '';
+  if (/rate_limited/.test(message)) return error.hint || 'Too many requests. Please wait a moment and try again.';
+  if (error.code === '28000' || /JWT|not authenticated|Sign in/i.test(message)) return message.startsWith('Sign') ? message : 'Your session has expired. Please sign in again.';
+  if (error.code === '42501' || /permission denied/i.test(message)) return message && !/permission denied/i.test(message) ? message : 'You do not have permission to do that.';
+  if (/Failed to fetch|NetworkError/i.test(message)) return 'Could not reach the server. Check your connection and try again.';
+  return message || fallback;
 }
 
+export async function submitClubApplication(
+  input: Omit<ClubApplication, 'id' | 'createdAt' | 'updatedAt' | 'status'>,
+): Promise<ClubApplication> {
+  const client = requireSupabase();
+  const session = await getValidSession();
+  if (!session) throw new Error('Sign in before applying to a club.');
+  // Ownership and e-mail are derived server-side from the session; the email
+  // field here is ignored by the database function.
+  const { data, error } = await client.rpc('submit_club_application', { p_application: input });
+  if (error) throw new Error(describeServerError(error, 'Application submission failed. Please try again.'));
+  return mapApplicationRow(data);
+}
+
+/** Applications owned by the signed-in user (RLS: student_id = auth.uid()). */
+export async function getMyClubApplications(): Promise<ClubApplication[]> {
+  if (!supabase) return [];
+  const session = await getValidSession();
+  if (!session) return [];
+  const { data, error } = await supabase
+    .from('club_applications')
+    .select('*')
+    .eq('student_id', session.user.id)
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(describeServerError(error, 'Could not load your applications.'));
+  return (data || []).map(mapApplicationRow);
+}
+
+/** Memberships owned by the signed-in user. */
+export async function getMyMemberships(): Promise<ClubMembership[]> {
+  if (!supabase) return [];
+  const session = await getValidSession();
+  if (!session) return [];
+  const { data, error } = await supabase
+    .from('club_memberships')
+    .select('*')
+    .eq('student_id', session.user.id)
+    .order('joined_at', { ascending: false });
+  if (error) throw new Error(describeServerError(error, 'Could not load your memberships.'));
+  return (data || []).map(mapMembershipRow);
+}
+
+export interface ClubPermissions {
+  reviewApplications: boolean;
+  moderateCommunity: boolean;
+  ownedClubs: string[];
+}
+
+export async function getMyClubPermissions(): Promise<ClubPermissions> {
+  const none: ClubPermissions = { reviewApplications: false, moderateCommunity: false, ownedClubs: [] };
+  if (!supabase || !(await getValidSession())) return none;
+  const { data, error } = await supabase.rpc('get_my_club_permissions');
+  if (error || !data) return none;
+  return {
+    reviewApplications: Boolean(data.review_applications),
+    moderateCommunity: Boolean(data.moderate_community),
+    ownedClubs: data.owned_clubs || [],
+  };
+}
+
+/** Reviewer view: RLS returns only applications the caller may review. */
 export async function getAllClubApplications(clubId?: string): Promise<ClubApplication[]> {
-  const local = loadApplications();
-  if (isSupabaseConfigured) {
-    try {
-      const session = await getValidSession();
-      if (session) {
-        let url = `${SUPABASE_URL}/rest/v1/club_applications?select=*&order=created_at.desc`;
-        if (clubId) {
-          url += `&club_id=eq.${clubId}`;
-        }
-        const response = await fetch(url, {
-          headers: {
-            apikey: SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${session.access_token}`,
-          },
-        });
-        if (response.ok) {
-          const rows = await response.json();
-          if (Array.isArray(rows)) {
-            const mapped: ClubApplication[] = rows.map((r: any) => ({
-              id: r.id,
-              clubId: r.club_id,
-              clubName: r.club_name,
-              fullName: r.full_name,
-              email: r.email,
-              phone: r.phone,
-              dateOfBirth: r.date_of_birth,
-              college: r.college,
-              degree: r.degree,
-              branch: r.branch,
-              currentYear: r.current_year,
-              graduationYear: r.graduation_year,
-              location: r.location,
-              currentCourse: r.current_course,
-              specialization: r.specialization,
-              relevantCoursework: r.relevant_coursework,
-              cgpaOrPercentage: r.cgpa_or_percentage,
-              academicProjectsSummary: r.academic_projects_summary,
-              certifications: r.certifications,
-              clubSpecificInterests: r.club_specific_interests || [],
-              primaryInterest: r.primary_interest,
-              secondaryInterests: r.secondary_interests || [],
-              reasonForJoining: r.reason_for_joining,
-              learningGoals: r.learning_goals,
-              expectedContributions: r.expected_contributions,
-              skills: r.skills || [],
-              projects: r.projects || [],
-              hackathonExperience: r.hackathon_experience,
-              communityExperience: r.community_experience,
-              leadershipExperience: r.leadership_experience,
-              resumeFileName: r.resume_file_name,
-              resumeFileSize: r.resume_file_size,
-              resumeStoragePath: r.resume_storage_path,
-              hoursPerWeek: r.hours_per_week,
-              preferredDays: r.preferred_days || [],
-              workModePreference: r.work_mode_preference,
-              willingnessMeetings: Boolean(r.willingness_meetings),
-              willingnessCollaboration: Boolean(r.willingness_collaboration),
-              availabilityNotes: r.availability_notes,
-              status: r.status,
-              consentGiven: Boolean(r.consent_given),
-              createdAt: r.created_at,
-              updatedAt: r.updated_at,
-              reviewerNotes: r.reviewer_notes || [],
-              membershipId: r.membership_id,
-              membershipIssuedAt: r.membership_issued_at,
-            }));
-            saveApplications(mapped);
-            return mapped;
-          }
-        }
-      }
-    } catch {
-      // fallback
-    }
-  }
-  return clubId ? local.filter((a) => a.clubId === clubId) : local;
+  const client = requireSupabase();
+  let query = client.from('club_applications').select('*').order('created_at', { ascending: false });
+  if (clubId && clubId !== 'all') query = query.eq('club_id', clubId);
+  const { data, error } = await query;
+  if (error) throw new Error(describeServerError(error, 'Could not load applications.'));
+  return (data || []).map(mapApplicationRow);
 }
 
+/**
+ * Changes status through the atomic review RPC. Accepting creates or
+ * reactivates exactly one membership; repeating the call is harmless.
+ */
 export async function updateClubApplicationStatus(
   applicationId: string,
   newStatus: ClubApplicationStatus,
   reviewerNoteText?: string,
-  reviewerName = 'Admissions Reviewer'
+  _reviewerName?: string,
 ): Promise<ClubApplication> {
-  const apps = loadApplications();
-  const index = apps.findIndex((a) => a.id === applicationId);
-  if (index === -1) {
-    throw new Error('Application record not found.');
-  }
-
-  const app = apps[index];
-  const now = new Date().toISOString();
-  const notes = [...(app.reviewerNotes || [])];
-
-  if (reviewerNoteText?.trim()) {
-    notes.push({
-      id: `note-${Date.now()}`,
-      authorName: reviewerName,
-      note: reviewerNoteText.trim(),
-      createdAt: now,
-    });
-  }
-
-  let membershipId = app.membershipId;
-  let membershipIssuedAt = app.membershipIssuedAt;
-
-  // If newly Accepted, automatically issue verified Club Membership
-  if (newStatus === 'Accepted' && !membershipId) {
-    membershipId = generateMembershipId(app.clubId);
-    membershipIssuedAt = now;
-
-    const memberships = loadMemberships();
-    const newMembership: ClubMembership = {
-      id: `mbr-${Date.now()}`,
-      membershipId,
-      clubId: app.clubId,
-      clubName: app.clubName,
-      studentName: app.fullName,
-      studentEmail: app.email,
-      college: app.college,
-      role: 'Core Member',
-      joinedAt: now,
-      status: 'Active',
-    };
-    memberships.unshift(newMembership);
-    saveMemberships(memberships);
-  }
-
-  const updated: ClubApplication = {
-    ...app,
-    status: newStatus,
-    reviewerNotes: notes,
-    membershipId,
-    membershipIssuedAt,
-    updatedAt: now,
-  };
-
-  apps[index] = updated;
-  saveApplications(apps);
-
-  if (isSupabaseConfigured) {
-    try {
-      const session = await getValidSession();
-      if (session) {
-        await fetch(`${SUPABASE_URL}/rest/v1/club_applications?id=eq.${applicationId}`, {
-          method: 'PATCH',
-          headers: {
-            apikey: SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${session.access_token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            status: newStatus,
-            reviewer_notes: notes,
-            membership_id: membershipId || null,
-            membership_issued_at: membershipIssuedAt || null,
-            updated_at: now,
-          }),
-        });
-      }
-    } catch {
-      // fallback
-    }
-  }
-
-  return updated;
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('review_club_application', {
+    p_application_id: applicationId,
+    p_new_status: newStatus,
+    p_note: reviewerNoteText?.trim() || null,
+  });
+  if (error) throw new Error(describeServerError(error, 'Could not update the application.'));
+  return mapApplicationRow(data.application);
 }
 
 export async function addClubReviewerNote(
   applicationId: string,
   noteText: string,
-  reviewerName = 'Review Committee'
+  _reviewerName?: string,
 ): Promise<ClubApplication> {
-  const apps = loadApplications();
-  const index = apps.findIndex((a) => a.id === applicationId);
-  if (index === -1) throw new Error('Application not found.');
-
-  const now = new Date().toISOString();
-  const notes = [
-    ...(apps[index].reviewerNotes || []),
-    {
-      id: `note-${Date.now()}`,
-      authorName: reviewerName,
-      note: noteText.trim(),
-      createdAt: now,
-    },
-  ];
-
-  apps[index].reviewerNotes = notes;
-  apps[index].updatedAt = now;
-  saveApplications(apps);
-  return apps[index];
+  const client = requireSupabase();
+  const { data: current, error: readError } = await client.from('club_applications').select('status').eq('id', applicationId).maybeSingle();
+  if (readError || !current) throw new Error(describeServerError(readError, 'Application not found.'));
+  return updateClubApplicationStatus(applicationId, current.status as ClubApplicationStatus, noteText);
 }
 
+/** Local catalog cache only (club marketing edits are made by staff in Supabase). */
 export async function saveClub(club: TeklozyClub): Promise<TeklozyClub> {
   const clubs = loadClubs();
   const idx = clubs.findIndex((c) => c.id === club.id);
@@ -904,21 +739,16 @@ export async function addClubAnnouncement(
   clubId: string,
   title: string,
   content: string,
-  isImportant = false
+  isImportant = false,
 ): Promise<void> {
-  const clubs = loadClubs();
-  const club = clubs.find((c) => c.id === clubId);
-  if (club) {
-    const ann = {
-      id: `ann-${Date.now()}`,
-      date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
-      title,
-      content,
-      isImportant,
-    };
-    club.announcements = [ann, ...(club.announcements || [])];
-    saveClubs(clubs);
-  }
+  const client = requireSupabase();
+  const { error } = await client.rpc('publish_club_announcement', {
+    p_club_id: clubId,
+    p_title: title,
+    p_content: content,
+    p_is_important: isImportant,
+  });
+  if (error) throw new Error(describeServerError(error, 'Could not publish the announcement.'));
 }
 
 // -------------------------------------------------------------

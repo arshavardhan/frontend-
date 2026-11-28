@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Users,
   Award,
@@ -11,6 +11,7 @@ import {
   Sparkles,
   Calendar,
   Copy,
+  MessagesSquare,
 } from 'lucide-react';
 import { ClubApplication, ClubMembership, ClubApplicationStatus } from '../../types/clubs';
 
@@ -19,6 +20,7 @@ interface StudentClubsDashboardViewProps {
   memberships: ClubMembership[];
   onOpenClub: (slug: string) => void;
   onBrowseClubs: () => void;
+  onOpenCommunity?: () => void;
 }
 
 export const StudentClubsDashboardView: React.FC<StudentClubsDashboardViewProps> = ({
@@ -26,11 +28,20 @@ export const StudentClubsDashboardView: React.FC<StudentClubsDashboardViewProps>
   memberships,
   onOpenClub,
   onBrowseClubs,
+  onOpenCommunity,
 }) => {
+  const activeMemberships = memberships.filter((m) => m.status === 'Active');
+  const hasActiveMembership = activeMemberships.length > 0;
+  const isActiveMemberOf = (clubId: string) => activeMemberships.some((m) => m.clubId === clubId);
   const [selectedApp, setSelectedApp] = useState<ClubApplication | null>(
     applications[0] || null
   );
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Applications arrive asynchronously from the server; keep a valid selection.
+  useEffect(() => {
+    setSelectedApp((current) => applications.find((a) => a.id === current?.id) || applications[0] || null);
+  }, [applications]);
 
   const handleCopy = (text: string) => {
     if (typeof window !== 'undefined') {
@@ -107,6 +118,15 @@ export const StudentClubsDashboardView: React.FC<StudentClubsDashboardViewProps>
         >
           Explore Student Clubs
         </button>
+        {hasActiveMembership && onOpenCommunity && (
+          <button
+            type="button"
+            onClick={onOpenCommunity}
+            className="mt-3 block mx-auto text-sm font-bold text-[#0088E0] hover:underline"
+          >
+            Open Community
+          </button>
+        )}
       </div>
     );
   }
@@ -122,13 +142,24 @@ export const StudentClubsDashboardView: React.FC<StudentClubsDashboardViewProps>
             Track admission statuses, reviewer feedback, and verified club memberships.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onBrowseClubs}
-          className="self-start sm:self-auto px-4 py-2 rounded-full border border-sky-200 text-[#0088E0] hover:bg-sky-50 font-bold text-xs cursor-pointer"
-        >
-          + Apply for Another Club
-        </button>
+        <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+          {hasActiveMembership && onOpenCommunity && (
+            <button
+              type="button"
+              onClick={onOpenCommunity}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0088E0] hover:bg-[#0077CC] text-white font-bold text-xs shadow cursor-pointer"
+            >
+              <MessagesSquare size={14} /> Open Community
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onBrowseClubs}
+            className="px-4 py-2 rounded-full border border-sky-200 text-[#0088E0] hover:bg-sky-50 font-bold text-xs cursor-pointer"
+          >
+            + Apply for Another Club
+          </button>
+        </div>
       </div>
 
       {/* Main Grid: Application list + details / membership view */}
@@ -183,7 +214,7 @@ export const StudentClubsDashboardView: React.FC<StudentClubsDashboardViewProps>
             </div>
 
             {/* If ACCEPTED: Show Official Club Membership Card */}
-            {selectedApp.status === 'Accepted' && selectedApp.membershipId ? (
+            {selectedApp.status === 'Accepted' && selectedApp.membershipId && isActiveMemberOf(selectedApp.clubId) ? (
               <div className="p-6 rounded-3xl bg-gradient-to-br from-[#0B1528] via-[#10233F] to-[#0A1D36] text-white shadow-xl border border-sky-400/30 space-y-5 relative overflow-hidden">
                 <div className="flex justify-between items-start">
                   <div>
@@ -243,6 +274,15 @@ export const StudentClubsDashboardView: React.FC<StudentClubsDashboardViewProps>
                     Verified community credential. You now have access to club sprint channels, project workspaces, and peer review jams.
                   </span>
                 </div>
+                {onOpenCommunity && (
+                  <button
+                    type="button"
+                    onClick={onOpenCommunity}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-sm cursor-pointer"
+                  >
+                    <MessagesSquare size={16} /> Open Community
+                  </button>
+                )}
               </div>
             ) : (
               /* Non-accepted summary state */

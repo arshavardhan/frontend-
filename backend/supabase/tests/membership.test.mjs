@@ -148,4 +148,37 @@ describe('membership integrity', () => {
   it('no longer exposes the membership roster to anonymous visitors', async () => {
     await expectError(db.as(null, (c) => c.query('select * from public.club_memberships')), /permission denied/);
   });
+
+  it('restricts resume uploads to the applicant folder and reads to owner and reviewers', async () => {
+    const student = await db.createUser('resume-owner@teklozy.test');
+    const other = await db.createUser('resume-other@teklozy.test');
+    const own = `applicants/${student.id}/1_cv.pdf`;
+    await db.as(student, (c) => c.query(`insert into storage.objects (bucket_id, name, owner) values ('club-resumes', $1, $2)`, [own, student.id]));
+    await expectError(
+      db.as(student, (c) => c.query(`insert into storage.objects (bucket_id, name, owner) values ('club-resumes', $1, $2)`, [`applicants/${other.id}/x.pdf`, student.id])),
+      /row-level security/,
+    );
+    await expectError(
+      db.as(null, (c) => c.query(`insert into storage.objects (bucket_id, name) values ('club-resumes', 'applicants/anon/x.pdf')`)),
+      /row-level security|permission denied/,
+    );
+    const seenByOther = await db.as(other, (c) => c.query(`select name from storage.objects where bucket_id = 'club-resumes'`));
+    assert.equal(seenByOther.rows.length, 0);
+    const seenByReviewer = await db.as(reviewer, (c) => c.query(`select name from storage.objects where bucket_id = 'club-resumes' and name = $1`, [own]));
+    assert.equal(seenByReviewer.rows.length, 1);
+    // Submitting with someone else's resume path drops the path.
+    const app = await db.rpc(student, 'submit_club_application', [applicationPayload('innovation-club', { resumeStoragePath: `applicants/${other.id}/x.pdf` })]);
+    assert.equal(app.resume_storage_path, null);
+  });
+
+  it('persists announcements only for authorized reviewers', async () => {
+    const student = await db.createUser('announce-student@teklozy.test');
+    await expectError(db.rpc(student, 'publish_club_announcement', ['dev-club', 'Hello world', 'Body text', false]), /not allowed/);
+    const row = await db.rpc(reviewer, 'publish_club_announcement', ['dev-club', 'Kickoff', 'Meet on Saturday', true]);
+    assert.equal(row.title, 'Kickoff');
+    const { rows } = await db.admin.query(`select announcements->0->>'title' t from public.clubs where id = 'dev-club'`);
+    assert.equal(rows[0].t, 'Kickoff');
+    const visible = await db.as(null, (c) => c.query('select title from public.club_announcements'));
+    assert.ok(visible.rows.some((r) => r.title === 'Kickoff'));
+  });
 });

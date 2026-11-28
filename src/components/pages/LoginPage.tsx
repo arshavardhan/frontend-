@@ -16,7 +16,7 @@ import {
 import confetti from 'canvas-confetti';
 import logoPng from '../../assets/images/erasebg-teklozy.webp';
 import loginSideImg from '../../assets/images/loginsideimg2.webp';
-import { completeOAuthCallback, getUserRole, requestPasswordReset, signIn, signInWithOAuth, signOut, updatePassword } from '../../lib/supabase';
+import { completeOAuthCallback, getUserRole, isPasswordRecoveryLink, requestPasswordReset, signIn, signInWithOAuth, signOut, updatePassword } from '../../lib/supabase';
 
 export type UserRole = 'student' | 'teacher' | 'management';
 
@@ -49,7 +49,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   // Lock outer document body scroll so scrolling is contained inside the form
   useEffect(() => {
-    const recoveryLink = window.location.hash.includes('type=recovery');
+    const recoveryLink = isPasswordRecoveryLink();
     setIsRecoveryMode(recoveryLink);
     completeOAuthCallback().then((completed) => {
       if (completed && !recoveryLink) {

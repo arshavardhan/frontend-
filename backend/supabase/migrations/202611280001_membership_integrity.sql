@@ -590,3 +590,102 @@ as $$
 $$;
 revoke execute on function public.list_application_notes(text) from public, anon;
 grant execute on function public.list_application_notes(text) to authenticated;
+
+-- ----------------------------------------------------------------------------
+-- 9. Resume storage: authenticated applicants write only their own folder
+-- ----------------------------------------------------------------------------
+-- The previous policy let anonymous users upload any path into club-resumes.
+drop policy if exists "Applicants can upload resume" on storage.objects;
+create policy "Applicants upload own resume"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'club-resumes'
+    and (storage.foldername(name))[1] = 'applicants'
+    and (storage.foldername(name))[2] = auth.uid()::text
+  );
+
+create or replace function public.can_read_resume_object(p_name text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select (storage.foldername(p_name))[2] = auth.uid()::text
+      or public.has_platform_permission('review_applications')
+      or exists (select 1 from public.club_applications a
+                 where a.resume_storage_path = p_name and public.is_club_reviewer(a.club_id));
+$$;
+revoke execute on function public.can_read_resume_object(text) from public, anon;
+grant execute on function public.can_read_resume_object(text) to authenticated;
+
+drop policy if exists "Applicants read own resume" on storage.objects;
+create policy "Applicants and reviewers read resumes"
+  on storage.objects for select
+  to authenticated
+  using (bucket_id = 'club-resumes' and (storage.foldername(name))[1] = 'applicants' and public.can_read_resume_object(name));
+
+-- ----------------------------------------------------------------------------
+-- 10. Club announcements persist server-side (previously browser-only)
+-- ----------------------------------------------------------------------------
+insert into public.rate_limit_policies (action, max_count, window_seconds) values ('club_announcement', 20, 3600)
+on conflict (action) do nothing;
+
+alter table public.club_announcements enable row level security;
+drop policy if exists "Public reads club announcements" on public.club_announcements;
+create policy "Public reads club announcements" on public.club_announcements for select using (true);
+revoke all on public.club_announcements from anon, authenticated;
+grant select on public.club_announcements to anon, authenticated;
+
+create or replace function public.publish_club_announcement(p_club_id text, p_title text, p_content text, p_is_important boolean default false)
+returns public.club_announcements
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_row public.club_announcements;
+begin
+  if not (public.has_platform_permission('review_applications') or public.is_club_reviewer(p_club_id)) then
+    raise exception 'You are not allowed to publish announcements for this club.' using errcode = '42501';
+  end if;
+  if char_length(btrim(coalesce(p_title, ''))) not between 3 and 140 or char_length(btrim(coalesce(p_content, ''))) not between 3 and 2000 then
+    raise exception 'Title (3–140) and content (3–2000 characters) are required.' using errcode = '22023';
+  end if;
+  perform public.enforce_rate_limit('club_announcement');
+  insert into public.club_announcements (club_id, title, content, is_important)
+  values (p_club_id, btrim(p_title), btrim(p_content), coalesce(p_is_important, false))
+  returning * into v_row;
+  -- Keep the denormalised list on clubs (read by the public catalog) in sync.
+  update public.clubs
+     set announcements = jsonb_build_array(jsonb_build_object(
+           'id', v_row.id, 'date', to_char(v_row.published_at at time zone 'UTC', 'FMDD Mon YYYY'),
+           'title', v_row.title, 'content', v_row.content, 'isImportant', v_row.is_important)) || coalesce(announcements, '[]'::jsonb),
+         updated_at = now()
+   where id = p_club_id;
+  insert into public.membership_audit_log (actor_id, action, club_id, details)
+  values (auth.uid(), 'publish_announcement', p_club_id, jsonb_build_object('announcement_id', v_row.id));
+  return v_row;
+end;
+$$;
+revoke execute on function public.publish_club_announcement(text, text, text, boolean) from public, anon;
+grant execute on function public.publish_club_announcement(text, text, text, boolean) to authenticated;
+
+-- Lets the UI decide whether to show reviewer tools (the server still enforces).
+create or replace function public.get_my_club_permissions()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'review_applications', public.has_platform_permission('review_applications'),
+    'moderate_community', public.has_platform_permission('moderate_community'),
+    'owned_clubs', coalesce((select jsonb_agg(m.club_id) from public.club_memberships m
+                              where m.student_id = auth.uid() and m.status = 'Active' and m.community_role = 'owner'), '[]'::jsonb)
+  );
+$$;
+revoke execute on function public.get_my_club_permissions() from public, anon;
+grant execute on function public.get_my_club_permissions() to authenticated;

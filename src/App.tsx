@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { Header } from './components/sections/Header';
 import { HeroSection } from './components/sections/HeroSection';
 import { JourneySection } from './components/sections/JourneySection';
@@ -14,6 +14,9 @@ import { TeklozyPreloader } from './components/ui/TeklozyPreloader';
 import { HackathonFloatingNotification } from './components/ui/HackathonFloatingNotification';
 import { useTeklozyJourney } from './hooks/useTeklozyJourney';
 
+// The community app is code-split so the landing page bundle stays small.
+const CommunityPage = lazy(() => import('./components/community/CommunityPage'));
+
 export default function App() {
   const [isLoading, setIsLoading] = useState(true);
   const pendingAchievements = useRef(false);
@@ -23,7 +26,7 @@ export default function App() {
     }
     return 'discover';
   });
-  const [currentView, setCurrentView] = useState<'home' | 'login' | 'team' | 'events' | 'clubs' | 'opportunities'>(() => {
+  const [currentView, setCurrentView] = useState<'home' | 'login' | 'team' | 'events' | 'clubs' | 'opportunities' | 'community'>(() => {
     if (typeof window !== 'undefined') {
       const path = window.location.pathname;
       const hash = window.location.hash;
@@ -32,6 +35,7 @@ export default function App() {
       if (path === '/events' || hash.startsWith('#events')) return 'events';
       if (path === '/clubs' || hash === '#clubs') return 'clubs';
       if (path === '/opportunities' || hash === '#opportunities') return 'opportunities';
+      if (path === '/community' || hash === '#community') return 'community';
       return 'home';
     }
     return 'home';
@@ -67,6 +71,8 @@ export default function App() {
         setCurrentView('clubs');
       } else if (path === '/opportunities' || hash === '#opportunities') {
         setCurrentView('opportunities');
+      } else if (path === '/community' || hash === '#community') {
+        setCurrentView('community');
       } else {
         setCurrentView('home');
       }
@@ -97,6 +103,12 @@ export default function App() {
     setCurrentView('clubs');
     window.location.hash = '#clubs';
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const navigateToCommunity = () => {
+    setCurrentView('community');
+    window.location.hash = '#community';
+    window.scrollTo({ top: 0 });
   };
 
   const navigateToOpportunities = () => {
@@ -229,7 +241,16 @@ export default function App() {
         onOpenTeam={navigateToTeam}
         onOpenLogin={navigateToLogin}
         onOpenContact={() => setShowContactModal(true)}
+        onOpenCommunity={navigateToCommunity}
       />
+    );
+  }
+
+  if (currentView === 'community') {
+    return (
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading community…</div>}>
+        <CommunityPage onNavigateHome={navigateToHome} onOpenLogin={navigateToLogin} onOpenClubs={navigateToClubs} />
+      </Suspense>
     );
   }
 

@@ -23,6 +23,7 @@ import {
 import { TeklozyClub, ClubApplication, ApplicantSkill, ApplicantProject, SkillProficiency } from '../../types/clubs';
 import { submitClubApplication } from '../../lib/clubsService';
 import { uploadResume, validateResumeFile } from '../../lib/storageService';
+import { getCurrentUser, isSupabaseConfigured } from '../../lib/supabase';
 
 interface ClubApplicationMultiStepModalProps {
   club: TeklozyClub;
@@ -56,6 +57,27 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
   // STEP 1: Personal Information
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  // Applications are owned by the signed-in account; the e-mail on file is the account e-mail.
+  const [authState, setAuthState] = useState<'checking' | 'signed-in' | 'signed-out'>('checking');
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    setAuthState('checking');
+    getCurrentUser()
+      .then((user) => {
+        if (cancelled) return;
+        if (user?.email) {
+          setEmail(user.email);
+          setAuthState('signed-in');
+        } else {
+          setAuthState('signed-out');
+        }
+      })
+      .catch(() => !cancelled && setAuthState('signed-out'));
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
   const [phone, setPhone] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [college, setCollege] = useState('');
@@ -122,7 +144,7 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [resumeFileName, setResumeFileName] = useState<string>('');
   const [resumeFileSize, setResumeFileSize] = useState<number>(0);
-  const [resumeBase64Url, setResumeBase64Url] = useState<string>('');
+  const [resumeStoragePath, setResumeStoragePath] = useState<string>('');
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [isUploadingFile, setIsUploadingFile] = useState<boolean>(false);
 
@@ -256,7 +278,7 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
       setResumeFile(file);
       setResumeFileName(uploadResult.fileName);
       setResumeFileSize(uploadResult.fileSize);
-      setResumeBase64Url(uploadResult.base64Data || '');
+      setResumeStoragePath(uploadResult.storagePath);
     } catch (err: any) {
       setErrorMessage(err.message || 'File upload failed.');
     } finally {
@@ -268,7 +290,7 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
     setResumeFile(null);
     setResumeFileName('');
     setResumeFileSize(0);
-    setResumeBase64Url('');
+    setResumeStoragePath('');
     setUploadProgress(0);
   };
 
@@ -316,7 +338,7 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
         leadershipExperience: leadershipExperience.trim() || undefined,
         resumeFileName,
         resumeFileSize,
-        resumeBase64Url,
+        resumeStoragePath: resumeStoragePath || undefined,
         hoursPerWeek,
         preferredDays,
         workModePreference,
@@ -491,6 +513,33 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
                 </button>
               </div>
             </div>
+          ) : authState !== 'signed-in' ? (
+            <div className="text-center py-10 space-y-4" role="status">
+              {authState === 'checking' ? (
+                <p className="text-sm text-slate-500">Checking your sign-in…</p>
+              ) : (
+                <>
+                  <h3 className="text-xl font-black text-slate-900">Sign in to apply</h3>
+                  <p className="text-sm text-slate-600 max-w-md mx-auto">
+                    {isSupabaseConfigured
+                      ? 'Club applications are linked to your Teklozy account so reviewers can verify them and you can track your status.'
+                      : 'Applications are unavailable because the site is not connected to its backend. Please try again later.'}
+                  </p>
+                  {isSupabaseConfigured && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        window.location.hash = '#login';
+                      }}
+                      className="px-6 py-2.5 rounded-full bg-[#0088E0] hover:bg-[#0077CC] text-white font-bold text-sm shadow"
+                    >
+                      Sign in or create an account
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
           ) : (
             /* Multi-Step Form */
             <form onSubmit={handleSubmit} className="space-y-6">
@@ -534,10 +583,13 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
                         type="email"
                         required
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="priyanshu@college.edu"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#0088E0]"
+                        readOnly
+                        aria-describedby="application-email-note"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 focus:outline-none"
                       />
+                      <p id="application-email-note" className="mt-1 text-[10px] text-slate-400">
+                        Uses your signed-in account e-mail.
+                      </p>
                     </div>
 
                     <div>

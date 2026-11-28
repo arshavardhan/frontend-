@@ -47,6 +47,7 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
 }) => {
   const [applications, setApplications] = useState<ClubApplication[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   // Segregation Filters
   const [selectedClubId, setSelectedClubId] = useState<string>('all');
@@ -76,8 +77,9 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
     try {
       const data = await getAllClubApplications();
       setApplications(data);
-    } catch {
-      // fallback
+      setLoadError('');
+    } catch (err: any) {
+      setLoadError(err.message || 'Could not load applications.');
     } finally {
       setIsLoading(false);
     }
@@ -90,9 +92,9 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
   // When active app changes, prepare secure resume view URL
   useEffect(() => {
     if (activeApp) {
-      getSecureResumeViewUrl(activeApp.resumeStoragePath, activeApp.resumeBase64Url).then((url) => {
-        setResumeDownloadUrl(url);
-      });
+      getSecureResumeViewUrl(activeApp.resumeStoragePath)
+        .then((url) => setResumeDownloadUrl(url))
+        .catch(() => setResumeDownloadUrl(null));
     } else {
       setResumeDownloadUrl(null);
     }
@@ -138,7 +140,13 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
   const handlePublishAnnouncement = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!annTitle.trim() || !annContent.trim()) return;
-    await addClubAnnouncement(annClubId, annTitle.trim(), annContent.trim(), true);
+    try {
+      await addClubAnnouncement(annClubId, annTitle.trim(), annContent.trim(), true);
+    } catch (err: any) {
+      // Only report success after the server confirms persistence.
+      alert(err.message || 'Could not publish the announcement.');
+      return;
+    }
     setAnnTitle('');
     setAnnContent('');
     onRefreshClubs();
@@ -169,6 +177,12 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
 
   return (
     <div className="bg-slate-50 border border-slate-200 rounded-3xl p-6 sm:p-8 font-manrope space-y-6">
+      {loadError && (
+        <div role="alert" className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center justify-between gap-3">
+          <span>{loadError}</span>
+          <button type="button" onClick={loadData} className="font-bold underline">Retry</button>
+        </div>
+      )}
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div className="flex items-center gap-3">

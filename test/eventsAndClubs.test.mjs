@@ -60,8 +60,11 @@ describe('TEKLOZY Student Clubs Ecosystem & Intelligent Segregation', () => {
     assert.match(clubsServiceContent, /name:\s*'Innovation & Entrepreneurship Club'/);
   });
 
-  it('generates unique application ID format TK-CLB-2026-XXXXX', () => {
-    assert.match(clubsServiceContent, /`TK-CLB-2026-\${rand}`/);
+  it('generates unique application ID format TK-CLB-YYYY-XXXXXX on the server', () => {
+    // IDs are issued by the authenticated submit_club_application RPC, not the browser.
+    const membershipMigration = fs.readFileSync(path.resolve('backend/supabase/migrations/202611280001_membership_integrity.sql'), 'utf8');
+    assert.match(membershipMigration, /'TK-CLB-' \|\| to_char\(now\(\), 'YYYY'\)/);
+    assert.match(clubsServiceContent, /rpc\('submit_club_application'/);
   });
 
   it('implements intelligent student segregation and transparent classification tags', () => {
@@ -72,10 +75,12 @@ describe('TEKLOZY Student Clubs Ecosystem & Intelligent Segregation', () => {
     assert.match(clubsServiceContent, /Cloud & DevOps/);
   });
 
-  it('provisions verified ClubMembership with TK-MBR- when application is Accepted', () => {
-    assert.match(clubsServiceContent, /if \(newStatus === 'Accepted'/);
-    assert.match(clubsServiceContent, /generateMembershipId/);
-    assert.match(clubsServiceContent, /`TK-MBR-\${prefix}-\${rand}`/);
+  it('provisions verified ClubMembership with TK-MBR- when application is Accepted (atomically, server-side)', () => {
+    const membershipMigration = fs.readFileSync(path.resolve('backend/supabase/migrations/202611280001_membership_integrity.sql'), 'utf8');
+    assert.match(membershipMigration, /if p_new_status = 'Accepted' then/);
+    assert.match(membershipMigration, /'TK-MBR-'/);
+    assert.match(membershipMigration, /on conflict \(club_id, student_id\) where student_id is not null/);
+    assert.match(clubsServiceContent, /rpc\('review_club_application'/);
   });
 
   it('enforces secure private resume storage in club-resumes bucket with 5MB limit', () => {
