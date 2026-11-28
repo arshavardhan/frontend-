@@ -89,6 +89,15 @@ async function seedUsers(db, n) {
   await db.admin.query(
     `insert into public.community_profiles (user_id, username)
      select u.id::uuid, 'ld_' || substr(replace(u.id, '-', ''), 1, 20) from jsonb_to_recordset($1::jsonb) as u(id text)`, [JSON.stringify(users)]);
+  // Onboarding records the privacy gates require (adult, current policies, consent).
+  await db.admin.query(
+    `insert into public.age_declarations (user_id, birth_date) select u.id::uuid, date '2000-01-01' from jsonb_to_recordset($1::jsonb) as u(id text);
+     insert into public.policy_acceptances (user_id, policy_slug, policy_version, context, action)
+       select u.id::uuid, s, public.current_policy_version(s), 'application', case when s = 'privacy' then 'acknowledged' else 'accepted' end
+         from jsonb_to_recordset($1::jsonb) as u(id text), unnest(array['terms','privacy','community_guidelines']) s;
+     insert into public.consent_records (user_id, purpose_key, action, notice_slug, notice_version, source)
+       select u.id::uuid, 'community_participation', 'granted', 'privacy', public.current_policy_version('privacy'), 'application'
+         from jsonb_to_recordset($1::jsonb) as u(id text);`.replace(/\$1/g, `'${JSON.stringify(users).replace(/'/g, "''")}'`));
   return users;
 }
 

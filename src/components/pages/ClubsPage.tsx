@@ -161,6 +161,7 @@ export const ClubsPage: React.FC<ClubsPageProps> = ({
               onOpenCommunity={onOpenCommunity}
               onOpenClub={(slug) => handleSelectClub(slug)}
               onBrowseClubs={() => setSubView('discover')}
+              onChanged={refreshData}
             />
           </div>
         )}

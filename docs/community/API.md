@@ -97,3 +97,19 @@ Service-role only: `mark_attachment_processed`, `list_attachments_for_cleanup`,
 ## Operations (0007)
 
 `report_client_metrics(p jsonb)` (6/min, aggregated, no content), `community_health_summary(p_hours)` (staff).
+
+## Launch additions (migration 0011)
+
+| RPC | Who | Purpose |
+| --- | --- | --- |
+| `get_my_club_places()` | signed-in | `{limit, used, places[]}` |
+| `submit_club_application(jsonb)` | signed-in | now idempotent per club; returns jsonb with `replayed` / `reopened` |
+| `withdraw_club_application(id)` | applicant | pending → Withdrawn (idempotent) |
+| `leave_club(club_id)` | member | Active → Inactive, revokes live access |
+| `publish_club_announcement(club, title, content, important, visibility, client_request_id)` | publishers | one row; `visibility` `members` (default) or `public`; retries with the same id return the stored row |
+| `list_club_announcements(club, before_at, before_id, limit≤50)` | members | page + read position + `can_publish` |
+| `mark_announcements_read(club, at, id)` | members | monotonic, one row per user per club |
+| `delete_club_announcement(id)` | author / publishers | soft delete |
+| `get_announcement_topic(club)` | members | private feed topic |
+| `get_badges()` | signed-in | chat unread + mentions + announcement unread in one call |
+| `audit_club_places()` | service role | records users above the limit |

@@ -64,3 +64,11 @@ No analytics, advertising SDKs, fingerprinting or AI training pipelines exist in
 | 32 | `verification_procedures`, `restore_test_runs` | Governance records | Policy managers / service role | Postgres | Not personal data (restore runs hold an operator name) |
 | 33 | `username_holds` now stores only a SHA-256 of the username | Anti-impersonation | Service role | Postgres | 90 d (proposed) |
 | 34 | Grievance `tracking_token_sha256` (hash only) | Status lookup without e-mail | — | Postgres | With case |
+
+## Added by migration 0011 (community launch)
+
+| # | Data | Purpose | Visible to | Retention |
+|---|------|---------|------------|-----------|
+| 35 | `club_announcements.author_id`, `client_request_id`, `visibility` | Attribute and deduplicate announcements; members-only by default | Club members (members-only) or everyone (`public`) | Club content; soft-deleted rows kept until a retention category is approved |
+| 36 | `announcement_read_states` (user, club, last read position) | Unread badges | The user only (via RPC) | Deleted with the account (FK cascade) |
+| 37 | `club_place_audit` (user id, club ids over the limit) | Remediation report for users above two clubs | Service role | Deleted with the account; resolve rows manually |

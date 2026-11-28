@@ -1,0 +1,109 @@
+{
+  "started_at": "2026-11-28T11:55:44.744Z",
+  "environment": "embedded PostgreSQL 17 (local), single process",
+  "users": 1000,
+  "concurrency": 25,
+  "create_users_s": 2.6,
+  "third_place_attempt_ms": {
+    "p50": 36.93,
+    "p95": 94.95
+  },
+  "memberships_per_club": [
+    {
+      "club_id": "ai-data-club",
+      "n": 400
+    },
+    {
+      "club_id": "cyber-cloud-club",
+      "n": 400
+    },
+    {
+      "club_id": "design-creative-club",
+      "n": 400
+    },
+    {
+      "club_id": "dev-club",
+      "n": 400
+    },
+    {
+      "club_id": "innovation-club",
+      "n": 400
+    }
+  ],
+  "send": {
+    "messages": 1000,
+    "errors": 0,
+    "wall_s": 2.42,
+    "throughput_per_s": 412.9,
+    "persisted_latency_ms": {
+      "p50": 57.03,
+      "p95": 95.08,
+      "p99": 168.73
+    },
+    "db_transactions": 1261,
+    "db_rows_inserted": 2575,
+    "buffer_reads_from_disk": 35,
+    "realtime_messages_emitted_by_db": [
+      {
+        "event": "message_created",
+        "n": 1000
+      }
+    ],
+    "messages_per_club_general": [
+      {
+        "club_id": "ai-data-club",
+        "n": 350
+      },
+      {
+        "club_id": "cyber-cloud-club",
+        "n": 200
+      },
+      {
+        "club_id": "design-creative-club",
+        "n": 200
+      },
+      {
+        "club_id": "dev-club",
+        "n": 200
+      },
+      {
+        "club_id": "innovation-club",
+        "n": 50
+      }
+    ]
+  },
+  "storage": {
+    "total_bytes": "892928",
+    "bytes_per_message": 892
+  },
+  "history": {
+    "busy_channel_messages": 350,
+    "pages": 7,
+    "page_size": 50,
+    "page_latency_ms": {
+      "p50": 6.02,
+      "p95": 10.04
+    },
+    "page_bytes": {
+      "p50": 22524,
+      "max": 22528
+    },
+    "index_used": "messages_channel_page_idx"
+  },
+  "announcement": {
+    "club_members": 400,
+    "realtime_messages_emitted_by_db": 1,
+    "stored_rows": 1,
+    "feed_fetch_ms": {
+      "p50": 34.98,
+      "p95": 45.9
+    },
+    "feed_response_bytes": 428
+  },
+  "badges_ms": {
+    "p50": 70.42,
+    "p95": 106.98,
+    "response_bytes": 1527
+  },
+  "finished_at": "2026-11-28T11:55:53.266Z"
+}

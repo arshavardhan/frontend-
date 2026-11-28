@@ -78,3 +78,11 @@ The UI hides controls as a convenience only.
 
 There is no `INSERT` policy for `authenticated` on `realtime.messages`, so client broadcasts and
 client Presence are rejected.
+
+## Club places (migration 0011)
+
+At most `platform_settings.club_places.limit` (2) clubs per user. A place is held by an **Active** membership or a **pending** application — statuses `Submitted`, `Under Review`, `Shortlisted`, `Interview Scheduled`, `Waitlisted`. `Draft`, `Accepted` (the membership holds the place), `Rejected`, `Withdrawn`, and `Inactive`/`Alumni` memberships do not.
+
+Enforced by BEFORE INSERT/UPDATE triggers on `club_applications` and `club_memberships` that take a per-user advisory transaction lock and count with a fresh snapshot, so submissions, approvals, reactivations, administrative inserts and imports are all covered and concurrent requests cannot exceed the limit. Error token `club_place_limit` (SQLSTATE 23514) with a hint explaining what to do. Retrying an application to the same club returns the existing one (`replayed`); a withdrawn application, or a former membership, is reopened in place; rejected applications are not reopened. `withdraw_club_application` and `leave_club` (blocked for the last owner) release places; leaving keeps the record as `Inactive`. Pre-existing users above the limit are listed in `club_place_audit` by `audit_club_places()` and never auto-removed.
+
+Announcement publishing: platform reviewers, club reviewers, and community owners/moderators/staff of that club.

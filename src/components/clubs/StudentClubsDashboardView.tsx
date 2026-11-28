@@ -14,6 +14,7 @@ import {
   MessagesSquare,
 } from 'lucide-react';
 import { ClubApplication, ClubMembership, ClubApplicationStatus } from '../../types/clubs';
+import { ClubPlacesCard } from './ClubPlacesCard';
 
 interface StudentClubsDashboardViewProps {
   applications: ClubApplication[];
@@ -21,6 +22,7 @@ interface StudentClubsDashboardViewProps {
   onOpenClub: (slug: string) => void;
   onBrowseClubs: () => void;
   onOpenCommunity?: () => void;
+  onChanged?: () => void;
 }
 
 export const StudentClubsDashboardView: React.FC<StudentClubsDashboardViewProps> = ({
@@ -29,6 +31,7 @@ export const StudentClubsDashboardView: React.FC<StudentClubsDashboardViewProps>
   onOpenClub,
   onBrowseClubs,
   onOpenCommunity,
+  onChanged,
 }) => {
   const activeMemberships = memberships.filter((m) => m.status === 'Active');
   const hasActiveMembership = activeMemberships.length > 0;
@@ -161,6 +164,8 @@ export const StudentClubsDashboardView: React.FC<StudentClubsDashboardViewProps>
           </button>
         </div>
       </div>
+
+      <ClubPlacesCard onChanged={onChanged} />
 
       {/* Main Grid: Application list + details / membership view */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

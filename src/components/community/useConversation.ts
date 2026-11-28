@@ -19,7 +19,7 @@ import { TopicConnection, type ConnectionStatus } from '../../lib/community/real
 import type { ChatMessage, Reaction, Scope } from '../../lib/community/types';
 
 const MAX_CATCHUP_PAGES = 5;
-const TYPING_THROTTLE_MS = 3000;
+const TYPING_THROTTLE_MS = 4000;
 
 function newRequestId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
@@ -265,7 +265,10 @@ export function useConversation(scope: Scope | null, myUserId: string, onSession
 
   const notifyTyping = useCallback(() => {
     const current = scopeRef.current;
-    if (!current) return;
+    // Typing hints go to every viewer of the topic, so they are sent only in
+    // direct messages (one recipient). The server also ignores channel typing
+    // unless community_features.channel_typing is enabled.
+    if (!current || !current.conversationId) return;
     const now = Date.now();
     if (now - lastTypingSent.current < TYPING_THROTTLE_MS) return;
     lastTypingSent.current = now;

@@ -11,6 +11,7 @@ describe('club channels and durable messaging', () => {
   let carol; // member of a different club
   let general;
   let announcements;
+  let welcome;
   before(async () => {
     db = await startDatabase();
     alice = await makeMember(db, { username: 'alice' });
@@ -18,6 +19,7 @@ describe('club channels and durable messaging', () => {
     carol = await makeMember(db, { club: OTHER_CLUB, username: 'carol' });
     general = await channelId(db, 'general');
     announcements = await channelId(db, 'announcements');
+    welcome = await channelId(db, 'welcome');
   });
   after(async () => db?.stop());
   beforeEach(async () => resetRateLimits(db));
@@ -144,13 +146,15 @@ describe('club channels and durable messaging', () => {
     await expectError(send(db, alice, otherChannel, 'cross reply', { replyTo: reply.id }), /Reply target/);
   });
 
-  it('enforces read-only announcements and content limits', async () => {
-    await expectError(send(db, bob, announcements, 'not allowed'), /read_only_channel/);
+  it('enforces read-only announcement channels and content limits', async () => {
+    // #announcements is archived in favour of the announcement feed (migration 0011); #welcome stays read-only.
+    await expectError(send(db, bob, announcements, 'archived'), /channel_archived/);
+    await expectError(send(db, bob, welcome, 'not allowed'), /read_only_channel/);
     await expectError(send(db, bob, general, 'x'.repeat(4001)), /message_too_long/);
     await expectError(send(db, bob, general, '   '), /message_empty/);
     const mod = await makeMember(db, { role: 'moderator' });
-    const ok = await send(db, mod, announcements, 'Official update');
-    assert.equal(ok.channel_id, announcements);
+    const ok = await send(db, mod, welcome, 'Official update');
+    assert.equal(ok.channel_id, welcome);
   });
 
   it('enforces reactions uniqueness and allowed emoji', async () => {

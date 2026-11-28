@@ -35,6 +35,9 @@ TIMED_OUT = set()
 SOCKETS = []  # (ws, user_key, joined topics dict topic->join_ref)
 LOG = []
 OFFLINE = set()  # user keys whose requests are aborted like a dropped network
+ANNOUNCEMENTS = []
+JOINS = []  # (user_key, topic, join|leave, t) seen by the fake Realtime server
+FRAMES = []  # (user_key, topic, event) broadcast frames delivered
 
 
 def profile_of(key):
@@ -55,6 +58,7 @@ def msg_view(m):
 def broadcast(topic, event, payload):
     for ws, _key, topics in SOCKETS:
         if topic in topics:
+            FRAMES.append((_key, topic, event))
             frame = {"topic": f"realtime:{topic}", "event": "broadcast", "payload": {"type": "broadcast", "event": event, "payload": payload}, "ref": None}
             ws_send(ws, frame, topics[topic])
 
@@ -95,8 +99,27 @@ def rpc(key, fn, args):
         return out
     if fn in ("list_direct_conversations",):
         return []
-    if fn == "get_unread_summary":
-        return {"channels": [], "conversations": []}
+    if fn in ("get_unread_summary", "get_badges"):
+        return {"channels": [], "conversations": [], "announcements": [{"club_id": "dev-club", "unread": len(ANNOUNCEMENTS)}]}
+    if fn == "get_announcement_topic":
+        return "ann:dev-club:feedkey1"
+    if fn == "list_club_announcements":
+        items = sorted(ANNOUNCEMENTS, key=lambda a: (a["published_at"], a["id"]), reverse=True)
+        return {"items": items[:20], "has_more": False, "last_read_at": None, "last_read_id": None, "can_publish": u["role"] in ("owner", "moderator")}
+    if fn == "publish_club_announcement":
+        if u["role"] not in ("owner", "moderator"):
+            return ("error", 403, {"message": "You are not allowed to publish announcements for this club.", "code": "42501"})
+        dup = next((x for x in ANNOUNCEMENTS if x["request_id"] == args["p_client_request_id"]), None)
+        if dup:
+            return {**dup, "replayed": True}
+        rec = {"id": str(uuid.uuid4()), "club_id": "dev-club", "title": args["p_title"], "content": args["p_content"], "is_important": args["p_is_important"],
+               "visibility": args["p_visibility"], "published_at": now(), "author": profile_of(key), "request_id": args["p_client_request_id"]}
+        ANNOUNCEMENTS.append(rec)
+        broadcast("ann:dev-club:feedkey1", "feed_changed", {"club_id": "dev-club", "announcement_id": rec["id"]})
+        return {**rec, "replayed": False}
+    if fn == "mark_announcements_read":
+        return {"club_id": "dev-club", "last_read_at": args["p_upto_at"], "last_read_id": args["p_upto_id"]}
+
     if fn == "get_realtime_topic":
         return f"ch:{args['p_channel_id']}:key1"
     if fn == "get_messages":
@@ -185,11 +208,13 @@ def install(context, key):
             else:
                 join_ref, ref, topic, event, payload = data.get("join_ref"), data.get("ref"), data["topic"], data["event"], data.get("payload")
             if event == "phx_join":
+                JOINS.append((key, topic.replace("realtime:", ""), "join", time.time()))
                 entry[2][topic.replace("realtime:", "")] = join_ref
                 ws_send(ws, {"topic": topic, "event": "phx_reply", "payload": {"status": "ok", "response": {"postgres_changes": []}}, "ref": ref}, join_ref)
             elif event == "heartbeat":
                 ws_send(ws, {"topic": "phoenix", "event": "phx_reply", "payload": {"status": "ok", "response": {}}, "ref": ref}, None)
             elif event == "phx_leave":
+                JOINS.append((key, topic.replace("realtime:", ""), "leave", time.time()))
                 entry[2].pop(topic.replace("realtime:", ""), None)
                 ws_send(ws, {"topic": topic, "event": "phx_reply", "payload": {"status": "ok", "response": {}}, "ref": ref}, join_ref)
             elif event == "access_token":
@@ -238,7 +263,7 @@ with sync_playwright() as p:
     a.get_by_role("button", name="Enter the community").click()
     a.get_by_role("heading", name="general").wait_for(timeout=15000)
     check("A lands in #general after claiming username", True)
-    a.get_by_text("Live").first.wait_for(timeout=10000)
+    a.get_by_text("Live", exact=True).first.wait_for(timeout=10000)
     check("A realtime status shows Live", True)
     a.screenshot(path=f"{SHOTS}/A_general.png")
 
@@ -246,7 +271,7 @@ with sync_playwright() as p:
     _, b = pages["B"]
     b.goto(f"{BASE}/#community")
     b.get_by_role("heading", name="general").wait_for(timeout=15000)
-    b.get_by_text("Live").first.wait_for(timeout=10000)
+    b.get_by_text("Live", exact=True).first.wait_for(timeout=10000)
     check("B (mobile) opens #general and is Live", True)
 
     # A sends -> B receives live via realtime broadcast (no reload)
@@ -270,9 +295,57 @@ with sync_playwright() as p:
     check("retry after reconnect delivers exactly once",
           sum(1 for m in MESSAGES if m["content"] == "sent while offline") == 1)
 
-    # Moderator times out B
+    # ---- Subscription lifecycle and announcements
+    # (page.wait_for_timeout, not time.sleep: the sync API only processes the
+    #  fake server's WebSocket/route handlers while Playwright is waiting) -------------------------------------------
+    def joined_now(k):
+        state = {}
+        for who, topic, kind, _t in JOINS:
+            if who == k:
+                state[topic] = state.get(topic, 0) + (1 if kind == "join" else -1)
+        return {t: n for t, n in state.items() if n > 0}
+    check("A in #general: no announcement subscription", not any(t.startswith("ann:") for t in joined_now("A")))
+    check("no topic is joined twice at once (dedup incl. StrictMode)", all(n == 1 for k in ("A", "B") for n in joined_now(k).values()))
+    check("only the open channel + personal topic are subscribed", all(len(joined_now(k)) <= 2 for k in ("A", "B")))
+
     _, m = pages["M"]
     m.goto(f"{BASE}/#community")
+    m.get_by_role("button", name="Announcements", exact=True).first.wait_for(timeout=15000)
+    m.get_by_role("button", name="Announcements", exact=True).first.click()
+    m.get_by_label("Title").fill("Hack night Friday")
+    m.get_by_label("Announcement text").fill("Lab 3, 6pm. Bring a laptop.")
+    m.get_by_role("button", name="Publish").click()
+    m.get_by_text("Lab 3, 6pm. Bring a laptop.").wait_for(timeout=5000)
+    check("moderator publishes; shown only after the server confirms", len(ANNOUNCEMENTS) == 1)
+    m.wait_for_timeout(500)
+    check("members viewing chat receive no announcement frames", not any(k in ("A", "B") and t.startswith("ann:") for k, t, _e in FRAMES))
+
+    a.get_by_role("button", name="Announcements", exact=True).first.click()
+    a.get_by_text("Hack night Friday").wait_for(timeout=5000)
+    check("A sees the announcement on opening the feed (authorised fetch)", True)
+    a.get_by_text("live while this page is open").wait_for(timeout=5000)
+    check("A subscribes to the feed only while it is open", any(t.startswith("ann:") for t in joined_now("A")))
+    a.wait_for_timeout(2500)
+    check("read marker sent once (batched)", sum(1 for k, f in LOG if k == "A" and f == "mark_announcements_read") == 1)
+    m.get_by_label("Title").fill("Room change")
+    m.get_by_label("Announcement text").fill("Now in Lab 4.")
+    m.get_by_role("button", name="Publish").click()
+    a.get_by_text("Now in Lab 4.").wait_for(timeout=8000)
+    check("open feed refreshes after a content-free signal", True)
+    a.screenshot(path=f"{SHOTS}/A_announcements.png")
+
+    HIDE = "() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); }"
+    SHOW = "() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); }"
+    a.evaluate(HIDE)
+    a.wait_for_timeout(2500)
+    check("hidden tab leaves the announcement topic", not any(t.startswith("ann:") for t in joined_now("A")))
+    a.evaluate(SHOW)
+    a.get_by_text("live while this page is open").wait_for(timeout=8000)
+    a.get_by_role("button", name="general").first.click()
+    a.wait_for_timeout(2500)
+    check("leaving the feed screen leaves its topic (after the short grace period)", not any(t.startswith("ann:") for t in joined_now("A")))
+
+    # Moderator times out B
     m.get_by_role("button", name="Moderation").wait_for(timeout=15000)
     m.get_by_role("button", name="Moderation").click()
     m.get_by_role("button", name="members").click()

@@ -72,6 +72,9 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
   const [annClubId, setAnnClubId] = useState(clubs[0]?.id || 'dev-club');
   const [annTitle, setAnnTitle] = useState('');
   const [annContent, setAnnContent] = useState('');
+  const [annVisibility, setAnnVisibility] = useState<'members' | 'public'>('members');
+  // Same id for retries of one draft → the server stores it once.
+  const [annRequestId, setAnnRequestId] = useState(() => crypto.randomUUID());
 
   const loadData = async () => {
     setIsLoading(true);
@@ -150,7 +153,7 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
     e.preventDefault();
     if (!annTitle.trim() || !annContent.trim()) return;
     try {
-      await addClubAnnouncement(annClubId, annTitle.trim(), annContent.trim(), true);
+      await addClubAnnouncement(annClubId, annTitle.trim(), annContent.trim(), true, annVisibility, annRequestId);
     } catch (err: any) {
       // Only report success after the server confirms persistence.
       alert(err.message || 'Could not publish the announcement.');
@@ -158,6 +161,8 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
     }
     setAnnTitle('');
     setAnnContent('');
+    setAnnVisibility('members');
+    setAnnRequestId(crypto.randomUUID());
     onRefreshClubs();
     alert('Club announcement published successfully.');
   };
@@ -287,6 +292,13 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
                 className="w-full p-2.5 rounded-xl border border-slate-200"
               />
             </div>
+            <label className="flex items-center gap-2 text-xs text-slate-600">
+              Visible to
+              <select value={annVisibility} onChange={(e) => setAnnVisibility(e.target.value as 'members' | 'public')} className="rounded-lg border border-slate-200 bg-white px-2 py-1">
+                <option value="members">club members only (community announcements feed)</option>
+                <option value="public">everyone (also shown on the public club page)</option>
+              </select>
+            </label>
             <div className="pt-2 flex justify-end gap-2">
               <button
                 type="button"

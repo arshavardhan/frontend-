@@ -34,7 +34,10 @@ describe('membership integrity', () => {
     const app = await db.rpc(student, 'submit_club_application', [applicationPayload(CLUB, { email: 'victim@other.test', studentId: '00000000-0000-0000-0000-000000000001' })]);
     assert.equal(app.student_id, student.id);
     assert.equal(app.email, 'owner@teklozy.test');
-    await expectError(db.rpc(student, 'submit_club_application', [applicationPayload(CLUB)]), /already applied/);
+    // A retry for the same club is idempotent: same application, no new place.
+    const again = await db.rpc(student, 'submit_club_application', [applicationPayload(CLUB)]);
+    assert.equal(again.id, app.id);
+    assert.equal(again.replayed, true);
   });
 
   it('only shows students their own applications (by user id, not e-mail)', async () => {
@@ -179,14 +182,17 @@ describe('membership integrity', () => {
     assert.equal(app.resume_storage_path, null);
   });
 
-  it('persists announcements only for authorized reviewers', async () => {
+  it('persists announcements only for authorized publishers; members-only by default, public only when chosen', async () => {
     const student = await db.createUser('announce-student@teklozy.test');
-    await expectError(db.rpc(student, 'publish_club_announcement', ['dev-club', 'Hello world', 'Body text', false]), /not allowed/);
-    const row = await db.rpc(reviewer, 'publish_club_announcement', ['dev-club', 'Kickoff', 'Meet on Saturday', true]);
+    await expectError(db.rpc(student, 'publish_club_announcement', ['dev-club', 'Hello world', 'Body text', false, 'members', null]), /not allowed/);
+    const row = await db.rpc(reviewer, 'publish_club_announcement', ['dev-club', 'Kickoff', 'Meet on Saturday', true, 'members', null]);
     assert.equal(row.title, 'Kickoff');
-    const { rows } = await db.admin.query(`select announcements->0->>'title' t from public.clubs where id = 'dev-club'`);
-    assert.equal(rows[0].t, 'Kickoff');
-    const visible = await db.as(null, (c) => c.query('select title from public.club_announcements'));
-    assert.ok(visible.rows.some((r) => r.title === 'Kickoff'));
+    const anonView = await db.as(null, (c) => c.query(`select title from public.club_announcements where title = 'Kickoff'`));
+    assert.equal(anonView.rows.length, 0, 'members-only announcement is not publicly readable');
+    const { rows } = await db.admin.query(`select announcements::text a from public.clubs where id = 'dev-club'`);
+    assert.ok(!rows[0].a.includes('Kickoff'), 'members-only content is not copied into the public catalog');
+    await db.rpc(reviewer, 'publish_club_announcement', ['dev-club', 'Open day', 'Visitors welcome', false, 'public', null]);
+    const pub = await db.as(null, (c) => c.query(`select title from public.club_announcements where title = 'Open day'`));
+    assert.equal(pub.rows.length, 1);
   });
 });
