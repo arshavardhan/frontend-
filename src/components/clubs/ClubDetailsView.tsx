@@ -1,39 +1,28 @@
 import React, { useState } from 'react';
 import {
-  ArrowLeft,
-  Sparkles,
-  CheckCircle2,
-  ChevronRight,
-  FolderGit2,
-  Layers,
-  HelpCircle,
-  ChevronDown,
-  ChevronUp,
-  Cpu,
-  Globe,
-  Rocket,
-  ShieldCheck,
-  Code2,
+  ArrowRight,
+  BarChart3,
+  BookOpen,
   Calendar,
-  Clock,
+  CheckCircle2,
+  FileText,
+  Gamepad2,
   GraduationCap,
-  Award,
+  Layers,
+  MessageSquare,
+  Shield,
+  Target,
+  Ticket,
+  TrendingUp,
+  User,
   Users,
-  GitBranch,
-  Terminal,
-  Database,
-  Palette,
-  ExternalLink,
 } from 'lucide-react';
 import { TeklozyClub, ClubApplication } from '../../types/clubs';
 import { ClubApplicationMultiStepModal } from './ClubApplicationMultiStepModal';
 import {
-  DevClubVisual,
-  AiClubVisual,
-  DesignClubVisual,
-  CyberClubVisual,
-  InnovationClubVisual,
-} from '../ui/TechnologyVisuals';
+  getClubConfig,
+  SHARED_SECTION_ASSETS,
+} from '../../data/clubDetailsData';
 
 interface ClubDetailsViewProps {
   club: TeklozyClub;
@@ -51,550 +40,538 @@ export const ClubDetailsView: React.FC<ClubDetailsViewProps> = ({
   appliedStatus,
 }) => {
   const [showModal, setShowModal] = useState(false);
-  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
-  const renderClubVisual = (id: string) => {
-    switch (id) {
-      case 'dev-club':
-        return <DevClubVisual className="w-14 h-14 sm:w-16 sm:h-16" />;
-      case 'ai-data-club':
-        return <AiClubVisual className="w-14 h-14 sm:w-16 sm:h-16" />;
-      case 'design-creative-club':
-        return <DesignClubVisual className="w-14 h-14 sm:w-16 sm:h-16" />;
-      case 'cyber-cloud-club':
-        return <CyberClubVisual className="w-14 h-14 sm:w-16 sm:h-16" />;
-      case 'innovation-club':
-        return <InnovationClubVisual className="w-14 h-14 sm:w-16 sm:h-16" />;
-      default:
-        return <DevClubVisual className="w-14 h-14 sm:w-16 sm:h-16" />;
-    }
+  const domain = getClubConfig(club.id);
+  const heroImageSrc = domain.heroImage || club.imageUrl;
+  const ToolIcon = domain.toolIcon;
+
+  const joinAction = () => {
+    if (isApplied) return;
+    setShowModal(true);
   };
-
-  // Curated, punchy, visual domain tracks
-  const getClubTracks = (id: string) => {
-    switch (id) {
-      case 'ai-data-club':
-        return [
-          {
-            tag: 'TRACK 01',
-            title: 'LLMs & Autonomous Agents',
-            pitch: 'Build RAG pipelines, AI copilot assistants, and multi-agent workflows with tool use.',
-            stack: ['LangChain', 'FastAPI', 'Gemini / OpenAI', 'Qdrant Vector DB'],
-          },
-          {
-            tag: 'TRACK 02',
-            title: 'Machine Learning & Neural Nets',
-            pitch: 'Train predictive models, computer vision classifiers, and fine-tune transformers.',
-            stack: ['PyTorch', 'Python', 'Scikit-Learn', 'HuggingFace'],
-          },
-          {
-            tag: 'TRACK 03',
-            title: 'Data Pipelines & Analytics',
-            pitch: 'Ingest, clean, and transform large datasets with modern ETL and vector indices.',
-            stack: ['Pandas', 'Polars', 'PostgreSQL', 'DuckDB'],
-          },
-        ];
-      case 'dev-club':
-        return [
-          {
-            tag: 'TRACK 01',
-            title: 'Full-Stack Web Engineering',
-            pitch: 'Build responsive client applications with modern state and component architecture.',
-            stack: ['React', 'TypeScript', 'Next.js', 'Tailwind CSS'],
-          },
-          {
-            tag: 'TRACK 02',
-            title: 'Backend Systems & APIs',
-            pitch: 'Design high-throughput REST and GraphQL endpoints with secure authentication.',
-            stack: ['Node.js', 'Go', 'PostgreSQL', 'Redis'],
-          },
-          {
-            tag: 'TRACK 03',
-            title: 'Open Source & Dev Tools',
-            pitch: 'Develop developer CLI tools, packages, and automated CI/CD workflows.',
-            stack: ['Docker', 'GitHub Actions', 'Linux', 'Vitest'],
-          },
-        ];
-      case 'design-creative-club':
-        return [
-          {
-            tag: 'TRACK 01',
-            title: 'UI/UX & Design Systems',
-            pitch: 'Craft component libraries, token kits, and accessible multi-brand design systems.',
-            stack: ['Figma', 'Auto-Layout', 'Design Tokens', 'WCAG AAA'],
-          },
-          {
-            tag: 'TRACK 02',
-            title: 'Product Prototyping',
-            pitch: 'Create interactive user flows, rapid wireframes, and conducted usability tests.',
-            stack: ['Interactive Prototypes', 'User Journeys', 'Wireframing', 'User Testing'],
-          },
-          {
-            tag: 'TRACK 03',
-            title: 'Brand Identity & Motion',
-            pitch: 'Design visual identities, product marketing graphics, and micro-animations.',
-            stack: ['Visual Branding', 'Typography', 'Motion Design', 'SVG Assets'],
-          },
-        ];
-      case 'cyber-cloud-club':
-        return [
-          {
-            tag: 'TRACK 01',
-            title: 'Cloud Infrastructure & DevOps',
-            pitch: 'Deploy containerized services with scalable cloud orchestration and monitoring.',
-            stack: ['Docker', 'Kubernetes', 'AWS', 'Terraform'],
-          },
-          {
-            tag: 'TRACK 02',
-            title: 'Web Application Security',
-            pitch: 'Audit codebases, patch vulnerabilities, and test against OWASP Top 10 exploits.',
-            stack: ['Pen-testing', 'OWASP Top 10', 'Burp Suite', 'Linux CLI'],
-          },
-          {
-            tag: 'TRACK 03',
-            title: 'Zero-Trust & Network Defense',
-            pitch: 'Configure firewall policies, secrets isolation, and encrypted network tunnels.',
-            stack: ['TLS 1.3', 'WireGuard', 'Secrets Vault', 'Prometheus'],
-          },
-        ];
-      case 'innovation-club':
-      default:
-        return [
-          {
-            tag: 'TRACK 01',
-            title: 'Tech Entrepreneurship & MVPs',
-            pitch: 'Validate problem statements, conduct customer discovery, and launch proof-of-concepts.',
-            stack: ['Lean Startup', 'Rapid Prototyping', 'Pitch Decks', 'Analytics'],
-          },
-          {
-            tag: 'TRACK 02',
-            title: 'Product Management & Metrics',
-            pitch: 'Define product roadmaps, write technical PRDs, and track north-star activation metrics.',
-            stack: ['PRD Writing', 'User Stories', 'Mixpanel', 'Roadmapping'],
-          },
-          {
-            tag: 'TRACK 03',
-            title: 'Growth & Go-To-Market',
-            pitch: 'Execute growth loops, campus community launches, and product marketing campaigns.',
-            stack: ['Growth Funnels', 'Product Marketing', 'SEO', 'Community'],
-          },
-        ];
-    }
-  };
-
-  const tracks = getClubTracks(club.id);
-
-  const faqs = [
-    {
-      question: `Can beginners join ${club.name}?`,
-      answer:
-        'Yes, absolutely. The club uses tiered squads where beginners work on starter tickets with guidance from senior student leads and mentors.',
-    },
-    {
-      question: 'Is there any registration or membership fee?',
-      answer:
-        'Zero fees. Teklozy Student Clubs are 100% free for all college and university students.',
-    },
-    {
-      question: 'How much time does it take per week?',
-      answer:
-        'Only 3 to 5 hours per week. Sprints are asynchronous and designed to easily fit alongside your college classes and exam schedules.',
-    },
-    {
-      question: 'What do I get upon completing projects?',
-      answer:
-        'You receive verified digital membership credentials, public open-source Git commits on your GitHub profile, and portfolio artifacts.',
-    },
-  ];
 
   return (
-    <div className="font-manrope text-slate-800 space-y-7 sm:space-y-8 pb-20 max-w-7xl mx-auto">
-      {/* Back button */}
-      <div>
+    <div className="font-manrope text-slate-800 pb-24 max-w-7xl mx-auto space-y-12 sm:space-y-14">
+      {/* Top Breadcrumb Navigation */}
+      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs sm:text-sm text-slate-500 pt-1">
         <button
+          type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 text-xs font-bold text-slate-500 hover:text-[#0088E0] transition-colors cursor-pointer"
+          className="hover:text-[#10233F] transition-colors cursor-pointer flex items-center gap-1 font-medium"
         >
-          <ArrowLeft size={15} /> Back to Clubs
+          <span>← Clubs</span>
         </button>
-      </div>
+        <span className="text-slate-300">›</span>
+        <span className="font-semibold text-slate-800 truncate">{club.name}</span>
+      </nav>
 
-      {/* 1. HERO CARD (CLEAN WHITE THEME: 3D Emblem + Category + Title + Tagline + Apply Button + 4 Metric Chips) */}
-      <div className="bg-white rounded-[32px] sm:rounded-[36px] p-6 sm:p-8 shadow-[0_12px_45px_rgba(15,23,42,0.06)] border border-slate-100 space-y-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="flex items-start sm:items-center gap-4 sm:gap-5">
-            <div className="shrink-0 p-2 sm:p-2.5 rounded-2xl bg-slate-50 border border-slate-100 shadow-xs flex items-center justify-center">
-              {renderClubVisual(club.id)}
+      {/* ========================================================= */}
+      {/* SECTION 01 — CLUB HERO (Single Primary CTA, Quiet Chrome) */}
+      {/* ========================================================= */}
+      <header className="space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          {/* Left Column: Identity & Primary CTA */}
+          <div className="lg:col-span-5 space-y-5">
+            <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50/80 px-3.5 py-1 text-xs font-bold text-[#0088E0] shadow-2xs">
+              <ToolIcon size={14} className="shrink-0" />
+              <span>{domain.badgeLabel}</span>
             </div>
-            <div className="space-y-1">
-              <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-[#0088E0] bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-100 inline-block">
-                {club.category}
-              </span>
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#10233F] tracking-tight">
-                {club.name}
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-600 font-medium max-w-2xl leading-relaxed">
-                {club.tagline}
+
+            <h1 className="text-4xl sm:text-5xl lg:text-[52px] font-black tracking-tight text-[#10233F] leading-[1.08]">
+              {club.name}
+            </h1>
+
+            <p className="text-base sm:text-lg text-slate-600 leading-relaxed font-normal">
+              {club.tagline ||
+                'A hands-on community for designers, creators, and visual thinkers to learn, collaborate, and ship real work.'}
+            </p>
+
+            <div className="flex items-center gap-3 pt-2">
+              {isApplied ? (
+                <div className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-emerald-50 border border-emerald-200 px-7 text-sm font-bold text-emerald-700 shadow-xs">
+                  <CheckCircle2 size={16} />
+                  <span>You're in · {appliedStatus || 'In review'}</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={joinAction}
+                  className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#0088E0] px-8 text-sm font-bold text-white transition-all duration-150 ease-out hover:bg-[#0077CC] hover:shadow-lg hover:shadow-sky-500/25 active:scale-[0.98] cursor-pointer"
+                >
+                  Join the Club <ArrowRight size={16} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Right Column: Hero Visual with Domain Badges */}
+          <div className="lg:col-span-7 relative">
+            <div className="relative rounded-3xl overflow-hidden border border-slate-200/90 bg-slate-900 shadow-xl aspect-[16/10] sm:aspect-[16/9.5] group">
+              <img
+                src={heroImageSrc}
+                alt={`${club.name} community collaboration`}
+                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+                loading="eager"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent pointer-events-none"
+              />
+
+              <div className="absolute top-4 right-4 flex items-center gap-2">
+                <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-slate-950/75 border border-white/15 px-3 py-1.5 backdrop-blur-md shadow-lg">
+                  {domain.toolBadges.map((tool) => (
+                    <span
+                      key={tool}
+                      className="text-[11px] font-bold text-white/90 px-1.5 py-0.5 rounded bg-white/10"
+                    >
+                      {tool}
+                    </span>
+                  ))}
+                </div>
+                <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-[#0088E0] to-[#0055AA] border border-white/30 flex items-center justify-center text-white shadow-lg shadow-sky-500/40">
+                  <ToolIcon size={20} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Hero Key Stats Strip */}
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-sm grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+          <div className="flex items-center gap-3 pt-2 sm:pt-0">
+            <div className="flex -space-x-2 shrink-0">
+              {SHARED_SECTION_ASSETS.communityAvatars.map((av, i) => (
+                <img
+                  key={i}
+                  src={av}
+                  alt=""
+                  className="h-8 w-8 rounded-full border-2 border-white object-cover"
+                />
+              ))}
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#10233F] leading-tight">
+                {club.activeMembersCount || 28} Active Members
               </p>
+              <p className="text-xs font-semibold text-emerald-600">+5 this week</p>
             </div>
           </div>
 
-          <div className="shrink-0">
-            {isApplied ? (
-              <div className="px-6 py-3 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs sm:text-sm font-bold flex items-center gap-2">
-                <CheckCircle2 size={16} />
-                <span>Application Submitted • {appliedStatus || 'In Review'}</span>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowModal(true)}
-                className="px-8 py-3.5 rounded-full bg-[#0088E0] hover:bg-[#0077CC] text-white font-extrabold text-sm shadow-md hover:shadow-sky-300/40 transition-all flex items-center gap-2 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-              >
-                <span>Apply to Join Club</span>
-                <ChevronRight size={16} />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* 4 Clean Metric Chips (Clean, high-contrast, professional) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 pt-2 border-t border-slate-100">
-          <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50/90 border border-slate-100 text-center hover:border-sky-200 transition-colors">
-            <span className="text-sm sm:text-base font-black text-slate-900 block">Batch 2026</span>
-            <span className="text-xs text-slate-400 font-medium mt-0.5 block">Active Cohort</span>
-          </div>
-          <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50/90 border border-slate-100 text-center hover:border-sky-200 transition-colors">
-            <span className="text-sm sm:text-base font-black text-slate-900 block">All College Students</span>
-            <span className="text-xs text-slate-400 font-medium mt-0.5 block">1st–4th Year Eligible</span>
-          </div>
-          <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50/90 border border-slate-100 text-center hover:border-sky-200 transition-colors">
-            <span className="text-sm sm:text-base font-black text-slate-900 block">3–5 Hours / Week</span>
-            <span className="text-xs text-slate-400 font-medium mt-0.5 block">Flexible Schedule</span>
-          </div>
-          <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50/90 border border-slate-100 text-center hover:border-sky-200 transition-colors">
-            <span className="text-sm sm:text-base font-black text-slate-900 block">100% Free</span>
-            <span className="text-xs text-slate-400 font-medium mt-0.5 block">Verified Certificate</span>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. CORE FOCUS TRACKS (VISUAL SPECIALIZATION CARDS) */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#0088E0] flex items-center justify-center font-bold border border-sky-100 shadow-xs shrink-0">
-            <Layers size={18} />
-          </div>
-          <div>
-            <h2 className="text-lg sm:text-xl font-black text-[#10233F] tracking-tight">
-              Focus Tracks
-            </h2>
-            <p className="text-xs text-slate-500 font-medium">
-              Pick a domain track to specialize and collaborate with peers
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-          {tracks.map((t, idx) => (
-            <div
-              key={idx}
-              className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs hover:border-sky-300 hover:shadow-md transition-all flex flex-col justify-between gap-4"
-            >
-              <div className="space-y-2">
-                <span className="inline-block px-2.5 py-0.5 rounded-full bg-sky-100/70 text-[#0088E0] text-[10px] font-black uppercase tracking-wider">
-                  {t.tag}
-                </span>
-                <h3 className="text-base sm:text-lg font-black text-[#10233F] leading-snug">
-                  {t.title}
-                </h3>
-                <p className="text-xs text-slate-600 leading-relaxed font-normal">
-                  {t.pitch}
-                </p>
-              </div>
-
-              {/* Tech Badges */}
-              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
-                {t.stack.map((item, sIdx) => (
-                  <span
-                    key={sIdx}
-                    className="px-2.5 py-1 rounded-lg bg-slate-50 text-slate-700 text-[11px] font-semibold border border-slate-100"
-                  >
-                    {item}
-                  </span>
-                ))}
-              </div>
+          <div className="flex items-center gap-3 sm:pl-6 pt-2 sm:pt-0">
+            <div className="h-9 w-9 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center text-[#10233F] shrink-0">
+              <BarChart3 size={18} />
             </div>
-          ))}
-        </div>
-      </div>
-
-      {/* 3. ACTIVE CAPSTONE PROJECTS (WHAT THE SQUAD BUILDS) */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold border border-purple-100 shadow-xs shrink-0">
-            <FolderGit2 size={18} />
+            <div>
+              <p className="text-sm font-bold text-[#10233F] leading-tight">{club.difficulty || 'Moderate Level'}</p>
+              <p className="text-xs text-slate-500">Skill-building &amp; real projects</p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-lg sm:text-xl font-black text-[#10233F] tracking-tight">
-              Active Capstone Projects
+
+          <div className="flex items-center gap-3 sm:pl-6 pt-2 sm:pt-0">
+            <div className="h-9 w-9 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center text-[#10233F] shrink-0">
+              <Calendar size={18} />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#10233F] leading-tight">
+                {club.applicationDeadline || '15 Dec, 2026'}
+              </p>
+              <p className="text-xs text-slate-500">Next Event</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 sm:pl-6 pt-2 sm:pt-0">
+            <div className="h-9 w-9 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center text-[#10233F] shrink-0">
+              <Ticket size={18} />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#10233F] leading-tight">Free to Join</p>
+              <p className="text-xs text-slate-500">No membership fees</p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* ========================================================= */}
+      {/* SECTION 02 — CLUB ACTIVITIES & EVENTS                     */}
+      {/* ========================================================= */}
+      <section className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span aria-hidden="true" className="h-1.5 w-6 rounded-full bg-[#0088E0]" />
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#10233F]">
+              Club Activities &amp; Events
             </h2>
-            <p className="text-xs text-slate-500 font-medium">
-              Real codebases and applications you will contribute to
-            </p>
           </div>
+          <p className="text-sm font-medium text-slate-500">
+            Workshops, design sprints, creative challenges, and real-world projects.
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-          {club.sampleProjects.map((proj, idx) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {domain.activities.map((act, idx) => (
             <div
               key={idx}
-              className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs hover:border-purple-300 hover:shadow-md transition-all flex flex-col justify-between gap-4"
+              className="group rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 flex flex-col justify-between hover:border-sky-300 hover:shadow-lg hover:shadow-sky-500/10 transition-all duration-200"
             >
-              {/* Project Window Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded-full bg-red-400 inline-block" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block" />
-                  </div>
-                  <span className="text-[11px] font-mono text-slate-400 ml-1">
-                    teklozy-project-0{idx + 1}.git
-                  </span>
+              <div>
+                <div className="relative w-full aspect-[16/10] overflow-hidden rounded-xl bg-slate-900 mb-3.5 group-hover:shadow-sm transition-all">
+                  <img
+                    src={act.image}
+                    alt={act.title}
+                    loading="lazy"
+                    className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/40 via-transparent to-transparent pointer-events-none" />
                 </div>
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Active Sprint
-                </span>
-              </div>
 
-              <div className="space-y-2">
-                <h3 className="text-base sm:text-lg font-black text-[#10233F] leading-snug">
-                  {proj.title}
-                </h3>
-                <p className="text-xs text-slate-600 font-normal leading-relaxed">
-                  {proj.description}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
-                {proj.tech.map((t, tIdx) => (
-                  <span
-                    key={tIdx}
-                    className="px-2.5 py-0.5 rounded-md bg-purple-50 text-purple-700 text-[11px] font-mono font-semibold border border-purple-100"
-                  >
-                    {t}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* 4. WEEKLY ACTIVITIES & SPRINT RHYTHM (WHAT MEMBERS ACTUALLY DO) */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold border border-emerald-100 shadow-xs shrink-0">
-            <Clock size={18} />
-          </div>
-          <div>
-            <h2 className="text-lg sm:text-xl font-black text-[#10233F] tracking-tight">
-              Weekly Squad Rhythm
-            </h2>
-            <p className="text-xs text-slate-500 font-medium">
-              Structured sessions designed around your college classes
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-          {club.exampleActivities.map((act, idx) => (
-            <div
-              key={idx}
-              className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs hover:border-emerald-300 transition-all flex flex-col justify-between gap-3"
-            >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-                    {act.frequency}
-                  </span>
-                </div>
-                <h3 className="text-sm sm:text-base font-black text-slate-900 leading-snug">
+                <h3 className="text-base sm:text-lg font-bold text-[#10233F] group-hover:text-[#0088E0] transition-colors leading-snug">
                   {act.title}
                 </h3>
-                <p className="text-xs text-slate-600 font-normal leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
                   {act.description}
                 </p>
               </div>
-            </div>
-          ))}
-        </div>
-      </div>
 
-      {/* 5. SKILLS DEVELOPED (RESUME-READY CAPABILITIES) */}
-      <div className="bg-white rounded-[32px] sm:rounded-[36px] p-6 sm:p-8 border border-slate-100 shadow-[0_10px_35px_rgba(15,23,42,0.05)] space-y-5">
-        <div className="flex items-center gap-3 pb-2 border-b border-slate-100">
-          <div className="w-10 h-10 rounded-2xl bg-sky-50 text-[#0088E0] flex items-center justify-center font-bold shrink-0 border border-sky-100 shadow-xs">
-            <Award size={20} />
-          </div>
-          <div>
-            <h2 className="text-lg sm:text-xl font-black text-[#10233F] tracking-tight">
-              Verified Skills You Will Build
-            </h2>
-            <p className="text-xs text-slate-500 font-medium">
-              Practical competencies showcased on your verified digital credentials
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {club.skillsDeveloped.map((skill, idx) => (
-            <div
-              key={idx}
-              className="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-100 flex items-center gap-3 hover:bg-sky-50/50 hover:border-sky-200 transition-colors"
-            >
-              <div className="w-6 h-6 rounded-full bg-sky-100 text-[#0088E0] flex items-center justify-center shrink-0">
-                <CheckCircle2 size={14} />
-              </div>
-              <span className="text-xs sm:text-sm font-bold text-slate-800">
-                {skill}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* 6. HOW MEMBERSHIP WORKS (3-STEP CONNECTED ROADMAP) */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold border border-amber-100 shadow-xs shrink-0">
-            <Sparkles size={18} />
-          </div>
-          <div>
-            <h2 className="text-lg sm:text-xl font-black text-[#10233F] tracking-tight">
-              How Membership Works
-            </h2>
-            <p className="text-xs text-slate-500 font-medium">
-              3 simple steps from joining to shipping production code
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-          <div className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-2 hover:border-sky-300 transition-all">
-            <div className="w-8 h-8 rounded-full bg-sky-50 text-[#0088E0] font-black text-xs flex items-center justify-center border border-sky-100">
-              01
-            </div>
-            <h3 className="text-sm sm:text-base font-black text-slate-900">Apply in Minutes</h3>
-            <p className="text-xs text-slate-500 font-normal leading-relaxed">
-              Share your university info and pick your preferred domain track. Beginners are warmly welcome.
-            </p>
-          </div>
-
-          <div className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-2 hover:border-purple-300 transition-all">
-            <div className="w-8 h-8 rounded-full bg-purple-50 text-purple-600 font-black text-xs flex items-center justify-center border border-purple-100">
-              02
-            </div>
-            <h3 className="text-sm sm:text-base font-black text-slate-900">Squad Assignment</h3>
-            <p className="text-xs text-slate-500 font-normal leading-relaxed">
-              Get matched into a 4–6 student squad with senior mentors to collaborate on real project tickets.
-            </p>
-          </div>
-
-          <div className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-2 hover:border-emerald-300 transition-all">
-            <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 font-black text-xs flex items-center justify-center border border-emerald-100">
-              03
-            </div>
-            <h3 className="text-sm sm:text-base font-black text-slate-900">Ship & Get Verified</h3>
-            <p className="text-xs text-slate-500 font-normal leading-relaxed">
-              Commit code, deploy production features, and earn verified digital credentials for your resume.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* 7. FAQS (CLEAN WHITE ACCORDION BOX) */}
-      <div className="bg-white rounded-[32px] sm:rounded-[36px] p-6 sm:p-8 border border-slate-100 shadow-[0_10px_35px_rgba(15,23,42,0.05)] space-y-5">
-        <div className="flex items-center gap-3 pb-2 border-b border-slate-100">
-          <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold shrink-0 border border-amber-100 shadow-xs">
-            <HelpCircle size={20} />
-          </div>
-          <div>
-            <h2 className="text-lg sm:text-xl font-black text-[#10233F] tracking-tight">
-              Frequently Asked Questions
-            </h2>
-            <p className="text-xs text-slate-500 font-medium">
-              Everything you need to know about joining and participating
-            </p>
-          </div>
-        </div>
-
-        <div className="divide-y divide-slate-100">
-          {faqs.map((faq, idx) => {
-            const isOpen = openFaqIndex === idx;
-            return (
-              <div key={idx} className="py-3.5 first:pt-0 last:pb-0">
-                <button
-                  type="button"
-                  onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                  className="w-full flex items-center justify-between text-left font-bold text-slate-900 hover:text-[#0088E0] transition-colors gap-3 cursor-pointer py-1"
+              <div className="flex items-center justify-between pt-4 mt-3 border-t border-slate-100">
+                <span
+                  className={`inline-block text-xs font-bold px-3 py-1 rounded-full ${
+                    act.badgeColor === 'green'
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : 'bg-sky-50 text-sky-700 border border-sky-200'
+                  }`}
                 >
-                  <span className="text-xs sm:text-sm">{faq.question}</span>
-                  <span className="shrink-0 text-slate-400">
-                    {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                  </span>
-                </button>
-                {isOpen && (
-                  <p className="mt-2 text-slate-600 leading-relaxed text-xs font-normal">
-                    {faq.answer}
-                  </p>
-                )}
+                  {act.badge}
+                </span>
+                <span className="text-slate-400 group-hover:text-[#0088E0] group-hover:translate-x-1 transition-all">
+                  →
+                </span>
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
-      </div>
+      </section>
 
-      {/* 8. CLOSING HERO BANNER (REVERTED TO PREVIOUS CLEAN DEEP NAVY STYLE - ZERO MOUNTAIN GRAPHICS) */}
-      <div className="relative overflow-hidden rounded-[32px] sm:rounded-[36px] bg-gradient-to-r from-[#071326] via-[#0B1E38] to-[#0A264F] text-white p-7 sm:p-10 shadow-2xl border border-sky-500/20">
-        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-80 h-80 rounded-full bg-[#0088E0]/20 blur-3xl pointer-events-none" />
+      {/* ========================================================= */}
+      {/* SECTION 03 — NETWORK & TEAM (Balanced Composition)        */}
+      {/* ========================================================= */}
+      <section className="space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          {/* Left Column: Heading, Subtitle & 3 Value Pills */}
+          <div className="lg:col-span-5 space-y-5">
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2">
+                <span aria-hidden="true" className="h-1.5 w-6 rounded-full bg-[#0088E0]" />
+                <span className="text-xs font-bold uppercase tracking-wider text-[#0088E0]">
+                  Network &amp; Team
+                </span>
+              </div>
+              <h2 className="text-3xl sm:text-4xl lg:text-[40px] font-black tracking-tight text-[#10233F] leading-tight">
+                {domain.networkHeadline}
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
+                {domain.networkDescription}
+              </p>
+            </div>
 
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-1.5 max-w-xl">
-            <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] text-[#38BDF8]">
-              Teklozy Student Communities
-            </span>
-            <h3 className="text-xl sm:text-3xl font-black text-white tracking-tight leading-tight">
-              Ready to build software with {club.name}?
-            </h3>
-            <p className="text-slate-300 text-xs sm:text-sm font-medium">
-              Join fellow students across India. 100% free membership, peer collaboration, and verified project credentials.
+            <div className="space-y-3 pt-1">
+              {[
+                { icon: Users, text: domain.networkPills[0] },
+                { icon: GraduationCap, text: domain.networkPills[1] },
+                { icon: Layers, text: domain.networkPills[2] },
+              ].map((item, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center gap-3.5 p-3.5 rounded-2xl border border-slate-200/80 bg-white shadow-2xs hover:border-sky-300 hover:shadow-xs transition-all"
+                >
+                  <div className="h-10 w-10 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center text-[#0088E0] shrink-0">
+                    <item.icon size={20} />
+                  </div>
+                  <span className="text-sm font-bold text-slate-800 leading-snug">
+                    {item.text}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Right Column: Collaborative Team Scene with Floating Badges */}
+          <div className="lg:col-span-7 relative">
+            <div className="relative rounded-3xl overflow-hidden border border-slate-200/90 bg-slate-900 shadow-xl aspect-[16/11] group">
+              <img
+                src={SHARED_SECTION_ASSETS.teamCollaborationImg}
+                alt={`${club.name} team collaboration`}
+                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+                loading="lazy"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-slate-950/40 via-transparent to-transparent pointer-events-none"
+              />
+
+              <div className="absolute top-5 left-5 inline-flex items-center gap-2 rounded-full bg-white/95 backdrop-blur-md px-3.5 py-1.5 shadow-lg border border-slate-200/80 text-xs font-bold text-slate-800">
+                <Layers size={14} className="text-[#0088E0]" />
+                <span>{domain.networkCallouts[0]}</span>
+              </div>
+
+              <div className="absolute top-5 right-5 inline-flex items-center gap-2 rounded-full bg-white/95 backdrop-blur-md px-3.5 py-1.5 shadow-lg border border-slate-200/80 text-xs font-bold text-slate-800">
+                <MessageSquare size={14} className="text-[#0088E0]" />
+                <span>{domain.networkCallouts[1]}</span>
+              </div>
+
+              <div className="absolute bottom-5 right-5 inline-flex items-center gap-2 rounded-full bg-white/95 backdrop-blur-md px-3.5 py-1.5 shadow-lg border border-slate-200/80 text-xs font-bold text-slate-800">
+                <BookOpen size={14} className="text-[#0088E0]" />
+                <span>{domain.networkCallouts[2]}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================= */}
+      {/* SECTION 04 — ELIGIBILITY & REGULATIONS (Marble Guardian)  */}
+      {/* ========================================================= */}
+      <section className="rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-8 lg:p-10 shadow-xs">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          {/* Left Column: Marble Guardian with Blue Shield */}
+          <div className="lg:col-span-5 flex justify-center relative">
+            <div className="relative w-full max-w-sm aspect-square flex items-center justify-center rounded-3xl overflow-hidden">
+              <img
+                src={SHARED_SECTION_ASSETS.eligibilityStatueImg}
+                alt="Community standards and integrity"
+                className="relative z-10 h-72 sm:h-80 w-auto object-contain drop-shadow-[0_16px_32px_rgba(15,23,42,0.18)] transition-transform duration-500 hover:scale-[1.02]"
+                loading="lazy"
+              />
+            </div>
+          </div>
+
+          {/* Right Column: Heading, Subtitle & 2x2 Grid of 4 Cards */}
+          <div className="lg:col-span-7 space-y-6">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <span aria-hidden="true" className="h-1.5 w-6 rounded-full bg-[#0088E0]" />
+                <span className="text-xs font-bold uppercase tracking-wider text-[#0088E0]">
+                  Eligibility &amp; Regulations
+                </span>
+              </div>
+              <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-[#10233F]">
+                Simple, Fair &amp; Inclusive
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
+                A clear framework to keep the club welcoming, respectful, and productive for everyone.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {[
+                { icon: User, title: 'Open to all students' },
+                { icon: FileText, title: 'Follow the club code of conduct' },
+                { icon: Users, title: 'Collaborate respectfully and inclusively' },
+                { icon: Shield, title: 'Adhere to institute guidelines' },
+              ].map((card, idx) => (
+                <div
+                  key={idx}
+                  className="p-4 rounded-2xl border border-slate-200/90 bg-white hover:border-sky-300 shadow-2xs hover:shadow-xs transition-all flex items-center gap-3.5"
+                >
+                  <div className="h-10 w-10 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center text-[#0088E0] shrink-0">
+                    <card.icon size={20} />
+                  </div>
+                  <span className="text-sm font-bold text-slate-800 leading-snug">
+                    {card.title}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================= */}
+      {/* SECTION 05 — WHY JOIN (Belonging Card with Full BG Image) */}
+      {/* ========================================================= */}
+      <section className="space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+          {/* Left Column: Heading & Subtitle */}
+          <div className="lg:col-span-4 flex flex-col justify-center space-y-3">
+            <div className="flex items-center gap-2">
+              <span aria-hidden="true" className="h-1.5 w-6 rounded-full bg-[#0088E0]" />
+              <span className="text-xs font-bold uppercase tracking-wider text-[#0088E0]">Why Join</span>
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-[#10233F]">
+              {domain.whyJoinHeadline}
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal max-w-sm">
+              {domain.whyJoinTagline}
             </p>
           </div>
 
-          <div className="shrink-0">
-            {isApplied ? (
-              <div className="px-7 py-3.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 font-bold text-xs sm:text-sm flex items-center gap-2">
-                <CheckCircle2 size={16} />
-                <span>Application Submitted</span>
+          {/* Middle Column: Belonging Card (Full Background Image matching Reference) */}
+          <div className="lg:col-span-4">
+            <div className="relative rounded-3xl overflow-hidden shadow-lg h-full min-h-[380px] p-6 sm:p-7 flex flex-col justify-between text-white border border-slate-200/30 group">
+              {/* Full Background Image */}
+              <img
+                src={SHARED_SECTION_ASSETS.belongingSummitImg}
+                alt="Community belonging summit"
+                className="absolute inset-0 w-full h-full object-cover object-bottom transition-transform duration-700 ease-out group-hover:scale-105"
+                loading="lazy"
+              />
+              {/* Subtle upper gradient overlay to guarantee maximum text legibility */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-b from-[#0B1E48]/80 via-[#0B1E48]/30 to-transparent pointer-events-none"
+              />
+
+              {/* Header Content directly over image background */}
+              <div className="space-y-2 relative z-10 max-w-[260px]">
+                <div className="inline-flex h-9 w-9 rounded-xl bg-white/20 border border-white/30 items-center justify-center text-white backdrop-blur-md shadow-xs">
+                  <Users size={18} />
+                </div>
+                <h3 className="text-2xl font-black tracking-tight text-white leading-tight">Belonging</h3>
+                <p className="text-xs sm:text-sm text-blue-50/90 leading-relaxed font-normal">
+                  {domain.belongingSubtext}
+                </p>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowModal(true)}
-                className="px-8 py-3.5 rounded-full bg-[#0088E0] hover:bg-[#0077CC] text-white font-extrabold text-xs sm:text-sm shadow-xl shadow-sky-500/30 transition-all flex items-center gap-2.5 hover:scale-105 active:scale-95 cursor-pointer"
-              >
-                <span>Apply to Join Club</span>
-                <ChevronRight size={16} />
-              </button>
-            )}
+
+              {/* Bottom Spacer to let mountain summit and flag breathe */}
+              <div className="relative z-10 pt-24" />
+            </div>
           </div>
+
+          {/* Right Column: 3 Horizontal Stacked Cards with Clean Visual Assets */}
+          <div className="lg:col-span-4 flex flex-col justify-between gap-4">
+            {/* Card 1: Enjoyment with Golden Trophy */}
+            <div className="flex-1 rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 flex items-center justify-between gap-4 shadow-2xs hover:border-sky-300 transition-all group">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Gamepad2 size={16} className="text-[#0088E0]" />
+                  <h3 className="text-base font-bold text-[#10233F]">Enjoyment</h3>
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  {domain.enjoymentSubtext}
+                </p>
+              </div>
+              <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl overflow-hidden shrink-0 flex items-center justify-center">
+                <img
+                  src={SHARED_SECTION_ASSETS.trophyImg}
+                  alt="Enjoyment trophy"
+                  className="h-full w-full object-contain drop-shadow-sm transition-transform duration-300 group-hover:scale-105"
+                  loading="lazy"
+                />
+              </div>
+            </div>
+
+            {/* Card 2: Growth with Growth Chart */}
+            <div className="flex-1 rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 flex items-center justify-between gap-4 shadow-2xs hover:border-sky-300 transition-all group">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <TrendingUp size={16} className="text-[#0088E0]" />
+                  <h3 className="text-base font-bold text-[#10233F]">Growth</h3>
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  {domain.growthSubtext}
+                </p>
+              </div>
+              <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl overflow-hidden shrink-0 flex items-center justify-center">
+                <img
+                  src={SHARED_SECTION_ASSETS.growthImg}
+                  alt="Growth chart"
+                  className="h-full w-full object-contain drop-shadow-sm transition-transform duration-300 group-hover:scale-105"
+                  loading="lazy"
+                />
+              </div>
+            </div>
+
+            {/* Card 3: Purpose with Bullseye Target */}
+            <div className="flex-1 rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 flex items-center justify-between gap-4 shadow-2xs hover:border-sky-300 transition-all group">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Target size={16} className="text-[#0088E0]" />
+                  <h3 className="text-base font-bold text-[#10233F]">Purpose</h3>
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  {domain.purposeSubtext}
+                </p>
+              </div>
+              <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl overflow-hidden shrink-0 flex items-center justify-center">
+                <img
+                  src={SHARED_SECTION_ASSETS.purposeImg}
+                  alt="Purpose target"
+                  className="h-full w-full object-contain drop-shadow-sm transition-transform duration-300 group-hover:scale-105"
+                  loading="lazy"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================= */}
+      {/* SECTION 06 — JOIN CLUB CTA BANNER                         */}
+      {/* ========================================================= */}
+      <section className="relative rounded-3xl bg-gradient-to-r from-[#09152C] via-[#0E2044] to-[#0A1835] border border-blue-500/25 p-6 sm:p-8 lg:p-10 text-white flex flex-col md:flex-row items-center justify-between gap-6 shadow-xl overflow-hidden">
+        {/* Left Side: Users Icon Box + Divider + Heading & Subtitle */}
+        <div className="flex items-center gap-5 relative z-10">
+          <div className="h-14 w-14 rounded-2xl bg-white/5 border border-white/15 flex items-center justify-center text-white shrink-0 shadow-md">
+            <Users size={26} />
+          </div>
+          <div className="h-12 w-px bg-white/15 hidden sm:block" />
+          <div className="space-y-1">
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight">
+              Ready to Create Together?
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300 font-normal leading-relaxed max-w-xl">
+              Join the club, collaborate on real projects, and grow with a community that creates, learns, and ships.
+            </p>
+          </div>
+        </div>
+
+        {/* Right Side: Join the Club Button */}
+        <div className="shrink-0 relative z-10 w-full sm:w-auto flex justify-start sm:justify-end">
+          {isApplied ? (
+            <div className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-7 text-sm font-bold text-emerald-300">
+              <CheckCircle2 size={16} />
+              <span>You're in · {appliedStatus || 'In review'}</span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={joinAction}
+              className="inline-flex min-h-[50px] w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-[#0088E0] px-8 text-sm sm:text-base font-bold text-white transition-all duration-150 ease-out hover:bg-[#0077CC] hover:shadow-lg hover:shadow-sky-500/30 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+            >
+              Join the Club <ArrowRight size={18} />
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* ========================================================= */}
+      {/* MOBILE-ONLY STICKY REGISTER OPTION (ACCESSIBILITY)        */}
+      {/* ========================================================= */}
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] md:hidden px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="flex items-center justify-between gap-3 max-w-lg mx-auto">
+          <div>
+            <p className="font-bold text-slate-900 text-sm tracking-tight leading-tight truncate max-w-[190px]">
+              {club.name}
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">Free to join · {club.difficulty || 'All levels'}</p>
+          </div>
+          {isApplied ? (
+            <div className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-300 text-xs font-bold text-emerald-700">
+              <CheckCircle2 size={14} /> Joined
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={joinAction}
+              className="px-6 py-2.5 rounded-full bg-[#0088E0] text-white text-sm font-bold tracking-tight hover:bg-[#0077CC] active:scale-[0.98] transition-all shadow-sm cursor-pointer whitespace-nowrap"
+            >
+              Join Club
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Multi-Step Modal */}
+      {/* Multi-step Application Modal */}
       {showModal && (
         <ClubApplicationMultiStepModal
           club={club}
