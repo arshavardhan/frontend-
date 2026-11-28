@@ -63,19 +63,20 @@ export async function uploadResume(
 }
 
 /**
- * Creates a short-lived signed URL for an authorized reviewer. Storage RLS
- * decides whether the caller may sign this path.
+ * Opens a résumé for the applicant or an authorised reviewer. The server first
+ * checks the caller against the application and records the access in the
+ * sensitive-access log (authorize_resume_access), then Storage RLS lets the
+ * caller sign the path for a few minutes. Call this only when the person
+ * actually chooses to view the file.
  */
-export async function getSecureResumeViewUrl(
-  storagePath?: string,
-  _legacyBase64?: string,
-  expiresInSeconds = 300,
-): Promise<string | null> {
-  if (!storagePath) return null;
+export async function getSecureResumeViewUrl(applicationId: string, expiresInSeconds = 120): Promise<string> {
   const client = requireSupabase();
-  const { data, error } = await client.storage.from(RESUME_BUCKET).createSignedUrl(storagePath, expiresInSeconds);
-  if (error) {
-    throw new Error(`Could not open resume: ${error.message}`);
+  const { data: grant, error: grantError } = await client.rpc('authorize_resume_access', { p_application_id: applicationId });
+  if (grantError) throw new Error(grantError.message || 'You are not allowed to open this résumé.');
+  const path = (grant as { path: string }).path;
+  const { data, error } = await client.storage.from(RESUME_BUCKET).createSignedUrl(path, expiresInSeconds);
+  if (error || !data?.signedUrl) {
+    throw new Error(`Could not open resume: ${error?.message ?? 'no URL returned'}`);
   }
-  return data?.signedUrl ?? null;
+  return data.signedUrl;
 }

@@ -243,27 +243,48 @@ export function saveEvents(events: TeklozyEvent[]): void {
   }
 }
 
-export function loadRegistrations(): EventRegistration[] {
-  if (typeof window === 'undefined') return [];
+// Event registrations contain personal data (phone, college, teammates'
+// details). They are kept only in memory for the current page session and are
+// never written to browser storage. Older builds persisted them under
+// REGISTRATIONS_STORAGE_KEY; that copy is removed on first use.
+let sessionRegistrations: EventRegistration[] = [];
+let legacyPurged = false;
+
+function purgeLegacyRegistrationStorage(): void {
+  if (legacyPurged || typeof window === 'undefined') return;
+  legacyPurged = true;
   try {
-    const raw = window.localStorage.getItem(REGISTRATIONS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
+    window.localStorage.removeItem(REGISTRATIONS_STORAGE_KEY);
   } catch {
-    // ignore
+    // storage unavailable: nothing to purge
   }
-  return [];
+}
+
+export function loadRegistrations(): EventRegistration[] {
+  purgeLegacyRegistrationStorage();
+  return [...sessionRegistrations];
 }
 
 export function saveRegistrations(registrations: EventRegistration[]): void {
-  if (typeof window === 'undefined') return;
+  purgeLegacyRegistrationStorage();
+  sessionRegistrations = [...registrations];
+}
+
+async function describeRestError(response: Response, fallback: string): Promise<Error> {
+  let detail = '';
   try {
-    window.localStorage.setItem(REGISTRATIONS_STORAGE_KEY, JSON.stringify(registrations));
+    const body = await response.json();
+    detail = body?.message || body?.hint || '';
   } catch {
-    // ignore
+    // non-JSON error body
   }
+  if (response.status === 409 || /duplicate key/i.test(detail)) {
+    return new Error('A registration with this e-mail already exists for this event.');
+  }
+  if (response.status === 401 || response.status === 403) {
+    return new Error('You are not allowed to do that. Please sign in again.');
+  }
+  return new Error(detail ? `${fallback} (${detail})` : fallback);
 }
 
 // Generate unique ID
@@ -352,8 +373,50 @@ export async function registerForEvent(input: Omit<EventRegistration, 'id' | 'cr
     updatedAt: now,
   };
 
-  const updated = [registration, ...existing];
-  saveRegistrations(updated);
+  // If Supabase is configured the server is the source of truth: the
+  // registration only counts once the database accepted it.
+  if (isSupabaseConfigured) {
+    const session = await getValidSession();
+    const token = session?.access_token || SUPABASE_ANON_KEY;
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/event_registrations`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify({
+        id,
+        event_id: input.eventId,
+        event_title: input.eventTitle,
+        full_name: input.fullName,
+        email: input.email.toLowerCase(),
+        phone: input.phone,
+        college: input.college,
+        degree: input.degree,
+        branch: input.branch,
+        current_year: input.currentYear,
+        location: input.location,
+        participation_type: input.participationType,
+        team_name: input.teamName || null,
+        team_size: input.teamSize || 1,
+        team_members: input.teamMembers || [],
+        preferred_domain: input.preferredDomain,
+        technical_skills: input.technicalSkills,
+        experience_level: input.experienceLevel,
+        github_url: input.githubUrl || null,
+        linkedin_url: input.linkedinUrl || null,
+        portfolio_url: input.portfolioUrl || null,
+        project_highlight: input.projectHighlight || null,
+        motivation: input.motivation,
+        status: 'Submitted',
+      }),
+    });
+    if (!response.ok) throw await describeRestError(response, 'We could not save your registration. Please try again.');
+  }
+
+  saveRegistrations([registration, ...existing]);
 
   // Sync count on local event
   const events = loadEvents();
@@ -361,51 +424,6 @@ export async function registerForEvent(input: Omit<EventRegistration, 'id' | 'cr
   if (eventIdx !== -1) {
     events[eventIdx].currentRegistrations = (events[eventIdx].currentRegistrations || 0) + 1;
     saveEvents(events);
-  }
-
-  // If Supabase configured, attempt insert
-  if (isSupabaseConfigured) {
-    try {
-      const session = await getValidSession();
-      const token = session?.access_token || SUPABASE_ANON_KEY;
-      await fetch(`${SUPABASE_URL}/rest/v1/event_registrations`, {
-        method: 'POST',
-        headers: {
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          Prefer: 'return=minimal',
-        },
-        body: JSON.stringify({
-          id,
-          event_id: input.eventId,
-          event_title: input.eventTitle,
-          full_name: input.fullName,
-          email: input.email.toLowerCase(),
-          phone: input.phone,
-          college: input.college,
-          degree: input.degree,
-          branch: input.branch,
-          current_year: input.currentYear,
-          location: input.location,
-          participation_type: input.participationType,
-          team_name: input.teamName || null,
-          team_size: input.teamSize || 1,
-          team_members: input.teamMembers || [],
-          preferred_domain: input.preferredDomain,
-          technical_skills: input.technicalSkills,
-          experience_level: input.experienceLevel,
-          github_url: input.githubUrl || null,
-          linkedin_url: input.linkedinUrl || null,
-          portfolio_url: input.portfolioUrl || null,
-          project_highlight: input.projectHighlight || null,
-          motivation: input.motivation,
-          status: 'Submitted',
-        }),
-      });
-    } catch (err) {
-      console.warn('Supabase insert failed, local record preserved:', err);
-    }
   }
 
   return registration;
@@ -491,31 +509,28 @@ export async function updateEventRegistrationStatus(
     updatedAt: new Date().toISOString(),
   };
 
+  if (isSupabaseConfigured) {
+    const session = await getValidSession();
+    if (!session) throw new Error('Your session has expired. Please sign in again.');
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/event_registrations?id=eq.${encodeURIComponent(registrationId)}`, {
+      method: 'PATCH',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify({
+        status: newStatus,
+        reviewer_notes: updated.reviewerNotes,
+        updated_at: updated.updatedAt,
+      }),
+    });
+    if (!response.ok) throw await describeRestError(response, 'The status could not be updated.');
+  }
+
   registrations[index] = updated;
   saveRegistrations(registrations);
-
-  if (isSupabaseConfigured) {
-    try {
-      const session = await getValidSession();
-      if (session) {
-        await fetch(`${SUPABASE_URL}/rest/v1/event_registrations?id=eq.${registrationId}`, {
-          method: 'PATCH',
-          headers: {
-            apikey: SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${session.access_token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            status: newStatus,
-            reviewer_notes: updated.reviewerNotes,
-            updated_at: updated.updatedAt,
-          }),
-        });
-      }
-    } catch {
-      // fallback
-    }
-  }
 
   return updated;
 }

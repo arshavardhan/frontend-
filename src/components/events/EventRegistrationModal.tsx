@@ -651,6 +651,11 @@ export const EventRegistrationModal: React.FC<EventRegistrationModalProps> = ({
 
               {/* Consent & Submit */}
               <div className="pt-3 border-t border-slate-100 space-y-4">
+                <p className="text-[11px] text-slate-500 leading-relaxed bg-slate-50 border border-slate-100 rounded-xl p-3">
+                  <strong className="text-slate-700">How we use these details:</strong> Teklozy event staff use them to run this event and contact you and your
+                  team about it. If you add teammates, make sure they know you are sharing their details. Nothing is shown publicly or sold.
+                  See the <a href="#privacy" target="_blank" rel="noopener" className="text-[#0088E0] underline">Privacy Policy</a> for retention and your rights.
+                </p>
                 <label className="flex items-start gap-3 cursor-pointer select-none">
                   <input
                     type="checkbox"
@@ -659,7 +664,7 @@ export const EventRegistrationModal: React.FC<EventRegistrationModalProps> = ({
                     className="mt-1 h-4 w-4 rounded border-slate-300 text-[#0088E0] focus:ring-[#0088E0]"
                   />
                   <span className="text-xs text-slate-600 leading-relaxed">
-                    I confirm that the submitted details are accurate, and I agree to follow the Teklozy Code of Conduct and hackathon collaboration guidelines.
+                    I confirm that the submitted details are accurate, and I agree to follow the Teklozy <a href="#community-guidelines" target="_blank" rel="noopener" className="text-[#0088E0] underline">Community Guidelines</a> and <a href="#terms" target="_blank" rel="noopener" className="text-[#0088E0] underline">Terms of Use</a>.
                   </span>
                 </label>
 

@@ -7,6 +7,7 @@ import { toCommunityError } from '../../lib/community/errors';
 import type { CommunityState, PublicProfile } from '../../lib/community/types';
 import { CommunityShell } from './CommunityShell';
 import { UsernameSetup } from './UsernameSetup';
+import { PolicyGate } from './PolicyGate';
 import { CenteredState } from './ui';
 
 interface Props {
@@ -67,11 +68,14 @@ export const CommunityPage: React.FC<Props> = ({ onNavigateHome, onOpenLogin, on
           <BrandLogo className="h-8" showWordmark={false} />
         </button>
         <h1 className="flex-1 truncate text-sm font-black text-[#10233F]">Teklozy Clubs Community</h1>
+        <a href="#privacy-center" className="hidden sm:inline text-xs font-semibold text-slate-500 hover:text-[#0088E0]">Privacy</a>
+        <a href="#grievance" className="hidden sm:inline text-xs font-semibold text-slate-500 hover:text-[#0088E0]">Report a problem</a>
         <button type="button" onClick={onOpenClubs} className="inline-flex items-center gap-1 rounded-full border border-sky-200 px-3 py-1 text-xs font-bold text-[#0088E0] hover:bg-sky-50">
           <ArrowLeft size={12} /> Clubs
         </button>
       </header>
 
+      {phase.kind === 'ready' && <PolicyGate />}
       <main className="flex flex-1 min-h-0">
         {phase.kind === 'loading' && <CenteredState title="Opening community…" />}
         {phase.kind === 'not_configured' && (

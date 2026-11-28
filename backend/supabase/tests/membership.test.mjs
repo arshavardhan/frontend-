@@ -164,8 +164,16 @@ describe('membership integrity', () => {
     );
     const seenByOther = await db.as(other, (c) => c.query(`select name from storage.objects where bucket_id = 'club-resumes'`));
     assert.equal(seenByOther.rows.length, 0);
-    const seenByReviewer = await db.as(reviewer, (c) => c.query(`select name from storage.objects where bucket_id = 'club-resumes' and name = $1`, [own]));
-    assert.equal(seenByReviewer.rows.length, 1);
+    // Reviewers need a short-lived, audited grant tied to an application.
+    const readAsReviewer = () => db.as(reviewer, (c) => c.query(`select name from storage.objects where bucket_id = 'club-resumes' and name = $1`, [own]));
+    assert.equal((await readAsReviewer()).rows.length, 0);
+    const withResume = await db.rpc(student, 'submit_club_application', [applicationPayload('dev-club', { resumeStoragePath: own })]);
+    assert.equal(withResume.resume_storage_path, own);
+    await expectError(db.rpc(other, 'authorize_resume_access', [withResume.id]), /not allowed/i);
+    await db.rpc(reviewer, 'authorize_resume_access', [withResume.id]);
+    assert.equal((await readAsReviewer()).rows.length, 1);
+    const log = await db.admin.query(`select purpose from public.sensitive_access_log where resource_type = 'resume' and resource_id = $1 and actor_id = $2`, [withResume.id, reviewer.id]);
+    assert.deepEqual(log.rows.map((r) => r.purpose), ['application_review']);
     // Submitting with someone else's resume path drops the path.
     const app = await db.rpc(student, 'submit_club_application', [applicationPayload('innovation-club', { resumeStoragePath: `applicants/${other.id}/x.pdf` })]);
     assert.equal(app.resume_storage_path, null);

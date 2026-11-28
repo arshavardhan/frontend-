@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AtSign, CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import * as api from '../../lib/community/api';
+import * as privacy from '../../lib/privacyService';
 import { toCommunityError } from '../../lib/community/errors';
 import type { PublicProfile } from '../../lib/community/types';
 import { Avatar, AVATAR_COLOR_KEYS, InlineError } from './ui';
@@ -15,6 +16,9 @@ export const UsernameSetup: React.FC<{ onDone: (profile: PublicProfile) => void 
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  // Separate, unticked: Guidelines acceptance and the community-participation consent.
+  const [acceptGuidelines, setAcceptGuidelines] = useState(false);
+  const [participationConsent, setParticipationConsent] = useState(false);
 
   // Debounced availability check (the server also rate-limits checks).
   useEffect(() => {
@@ -47,14 +51,25 @@ export const UsernameSetup: React.FC<{ onDone: (profile: PublicProfile) => void 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!FORMAT.test(username) || saving) return;
+    if (!acceptGuidelines || !participationConsent) {
+      setError('Accept the Community Guidelines and give consent to community participation to continue.');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
+      const status = await privacy.getPolicyStatus();
+      const toAccept = status.policies
+        .filter((p) => ['terms', 'privacy', 'community_guidelines'].includes(p.slug) && p.requires_acceptance && !p.accepted_current)
+        .map((p) => p.slug);
+      if (toAccept.length) await privacy.acceptPolicies(toAccept, 'community_onboarding');
+      await privacy.setConsent('community_participation', true, 'community_onboarding');
       const profile = await api.claimUsername(username, displayNameInput.trim() || null, color);
       onDone(profile);
     } catch (e) {
-      setError(toCommunityError(e).message);
-      if (/taken|reserved/i.test(toCommunityError(e).message)) setAvailability('unavailable');
+      const message = e instanceof privacy.PrivacyError ? e.message : toCommunityError(e).message;
+      setError(message);
+      if (/taken|reserved/i.test(message)) setAvailability('unavailable');
     } finally {
       setSaving(false);
     }
@@ -132,11 +147,26 @@ export const UsernameSetup: React.FC<{ onDone: (profile: PublicProfile) => void 
           </div>
         </fieldset>
 
+        <div className="space-y-2 rounded-2xl bg-slate-50 p-3 text-xs text-slate-600">
+          <p>
+            Messages you post are visible to the members of that channel or conversation and to moderators handling reports. They are not end-to-end
+            encrypted, and Teklozy staff can link your username to your account when needed to handle complaints or comply with law.
+          </p>
+          <label className="flex items-start gap-2">
+            <input type="checkbox" checked={acceptGuidelines} onChange={(e) => setAcceptGuidelines(e.target.checked)} className="mt-0.5 h-4 w-4" />
+            <span>I have read and will follow the <a href="#community-guidelines" target="_blank" rel="noopener" className="text-[#0088E0] underline">Community Guidelines</a> and <a href="#terms" target="_blank" rel="noopener" className="text-[#0088E0] underline">Terms</a>.</span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input type="checkbox" checked={participationConsent} onChange={(e) => setParticipationConsent(e.target.checked)} className="mt-0.5 h-4 w-4" />
+            <span>I consent to Teklozy showing my username and processing the messages, reactions and files I share in the community, as described in the <a href="#privacy" target="_blank" rel="noopener" className="text-[#0088E0] underline">Privacy Policy</a>.</span>
+          </label>
+        </div>
+
         {error && <InlineError message={error} />}
 
         <button
           type="submit"
-          disabled={saving || availability !== 'available'}
+          disabled={saving || availability !== 'available' || !acceptGuidelines || !participationConsent}
           className="w-full py-3 rounded-full bg-[#0088E0] hover:bg-[#0077CC] disabled:opacity-50 text-white font-bold text-sm shadow"
         >
           {saving ? 'Saving…' : 'Enter the community'}
