@@ -465,16 +465,21 @@ const IconButton: React.FC<{ label: string; onClick: () => void; children: React
 const AttachmentView: React.FC<{ id: string; name: string; mime: string; size: number }> = ({ id, name, mime, size }) => {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const isImage = mime?.startsWith('image/');
 
-  useEffect(() => {
-    if (!isImage) return;
-    let cancelled = false;
-    api.getAttachmentUrl(id, false).then((u) => !cancelled && setUrl(u)).catch((e) => !cancelled && setError(toCommunityError(e).message));
-    return () => {
-      cancelled = true;
-    };
-  }, [id, isImage]);
+  // Nothing is downloaded until the reader asks for it: no signed-URL request
+  // and no image egress for messages merely scrolled past.
+  const showImage = async () => {
+    setLoading(true);
+    try {
+      setUrl(await api.getAttachmentUrl(id, false));
+    } catch (e) {
+      setError(toCommunityError(e).message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const download = async () => {
     try {
@@ -490,10 +495,11 @@ const AttachmentView: React.FC<{ id: string; name: string; mime: string; size: n
     return <img src={url} alt={name} loading="lazy" referrerPolicy="no-referrer" className="max-h-60 max-w-xs rounded-xl border border-slate-200 object-contain" />;
   }
   return (
-    <button type="button" onClick={download} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 hover:border-[#0088E0]">
+    <button type="button" onClick={isImage ? showImage : download} disabled={loading} aria-label={isImage ? `Show image ${name}` : `Download ${name}`}
+      className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 hover:border-[#0088E0]">
       {isImage ? <ImageIcon size={14} /> : <FileText size={14} />}
       <span className="max-w-[12rem] truncate font-bold">{name}</span>
-      <span className="text-slate-400">{Math.ceil(size / 1024)} KB</span>
+      <span className="text-slate-400">{Math.ceil(size / 1024)} KB{isImage ? (loading ? ' · loading…' : ' · tap to show') : ''}</span>
       {error && <span className="text-red-600">{error}</span>}
     </button>
   );

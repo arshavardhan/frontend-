@@ -21,7 +21,7 @@ import {
   Send,
 } from 'lucide-react';
 import { TeklozyClub, ClubApplication, ApplicantSkill, ApplicantProject, SkillProficiency } from '../../types/clubs';
-import { submitClubApplication } from '../../lib/clubsService';
+import { getMyClubPlaces, submitClubApplication, type ClubPlaces } from '../../lib/clubsService';
 import { uploadResume, validateResumeFile } from '../../lib/storageService';
 import { getCurrentUser, isSupabaseConfigured } from '../../lib/supabase';
 import * as privacy from '../../lib/privacyService';
@@ -60,6 +60,8 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
   const [email, setEmail] = useState('');
   // Applications are owned by the signed-in account; the e-mail on file is the account e-mail.
   const [authState, setAuthState] = useState<'checking' | 'signed-in' | 'signed-out'>('checking');
+  // Club places (server-enforced; shown here so students know before filling the form).
+  const [places, setPlaces] = useState<ClubPlaces | null>(null);
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
@@ -70,6 +72,7 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
         if (user?.email) {
           setEmail(user.email);
           setAuthState('signed-in');
+          getMyClubPlaces().then((p) => !cancelled && setPlaces(p)).catch(() => undefined);
         } else {
           setAuthState('signed-out');
         }
@@ -562,8 +565,26 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
               )}
             </div>
           ) : (
+            places && places.used >= places.limit && !places.places.some((p) => p.club_id === club.id) ? (
+              <div className="text-center py-10 space-y-3" role="alert">
+                <h3 className="text-xl font-black text-slate-900">You are using {places.used} of {places.limit} club places</h3>
+                <p className="text-sm text-slate-600 max-w-md mx-auto">
+                  You can be in at most {places.limit} clubs at a time — active memberships plus pending applications.
+                  To apply to {club.name}, first withdraw a pending application or leave a club from your clubs dashboard.
+                </p>
+                <ul className="text-sm text-slate-700">
+                  {places.places.map((p) => <li key={p.club_id}>{p.club_name} — {p.kind === 'membership' ? 'member' : `application ${p.status.toLowerCase()}`}</li>)}
+                </ul>
+                <button type="button" onClick={onClose} className="px-6 py-2.5 rounded-full bg-[#0088E0] text-white font-bold text-sm">Go to my clubs</button>
+              </div>
+            ) : (
             /* Multi-Step Form */
             <form onSubmit={handleSubmit} className="space-y-6">
+              {places && (
+                <p className="text-xs text-slate-500" role="status">
+                  {places.used} of {places.limit} club places used{places.places.some((p) => p.club_id === club.id) ? ' (this club already holds one of them)' : ' — this application will use one'}.
+                </p>
+              )}
               {errorMessage && (
                 <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm flex items-start gap-2.5">
                   <AlertCircle size={18} className="shrink-0 mt-0.5" />
@@ -1457,6 +1478,7 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
                 )}
               </div>
             </form>
+            )
           )}
         </div>
       </div>

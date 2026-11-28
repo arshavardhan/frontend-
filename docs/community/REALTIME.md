@@ -70,3 +70,12 @@ the database side of that burst.
   deleted content (`messageStore.ts`, tested in `test/communityMessageStore.test.mjs`).
 * The Supabase client calls `realtime.setAuth` on sign-in and token refresh, and removes all
   channels on sign-out; components stop their connections on unmount and conversation change.
+
+## Launch traffic policy (migration 0011, `community-launch`)
+
+- **One WebSocket per tab; one channel per topic.** `src/lib/community/subscriptions.ts` shares a single channel among all listeners of a topic and keeps it 1.5 s after the last listener leaves, so React StrictMode double-mounts and quick navigation do not leave/re-join.
+- **What a tab subscribes to:** the personal topic `u:<id>` + the open conversation (`ch:` or `dm:`) + the club feed `ann:<club>:<key>` **only while the Announcements page is open and the tab is visible**. Never every channel; badges for other channels come from one `get_badges` call (every 2 min while visible, on focus, on personal hints).
+- **Announcements:** stored once (`club_announcements`), read through `list_club_announcements` (membership-authorised, cursor `(published_at, id)`, ≤ 50 per page), per-user read position in `announcement_read_states`. Publishing emits one content-free `feed_changed`; open feeds re-fetch through a coalescer (≤ 1 fetch per 2 s). Hidden tabs unsubscribe; becoming visible or reconnecting re-fetches.
+- **Typing:** off in shared channels (server-enforced, `platform_settings.community_features.channel_typing`); DMs only, ≤ 1 hint per 4 s, 6 s expiry.
+- **Revocation:** leaving a club, bans, consent withdrawal and eligibility loss rotate the club's channel **and feed** topic keys and send `rekey`; already-connected sockets stop receiving because the server emits only to the new topic, which the removed user cannot be authorised for. Tested in `launch.test.mjs` ("revokes live access when leaving").
+- **Reconciliation:** every (re)subscribe and every return to a visible tab (≥ 30 s apart) fetches missed history from PostgreSQL; events are hints, the database is the source of truth.

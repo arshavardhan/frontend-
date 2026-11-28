@@ -5,13 +5,14 @@ import { toCommunityError } from '../../lib/community/errors';
 import { logEvent, takeMetricsSnapshot } from '../../lib/community/metrics';
 import { TopicConnection } from '../../lib/community/realtime';
 import type { CommunityChannel, CommunityClub, DirectConversation, PublicProfile, Scope } from '../../lib/community/types';
+import { AnnouncementsPanel } from './AnnouncementsPanel';
 import { ConversationView } from './ConversationView';
 import { DirectHeaderActions, DirectInbox } from './DirectInbox';
 import { MembersPanel } from './MembersPanel';
 import { ModerationPanel } from './ModerationPanel';
 import { Avatar, CenteredState, InlineError, displayName } from './ui';
 
-type View = { kind: 'channel'; id: string } | { kind: 'dm'; id: string } | { kind: 'moderation' } | { kind: 'none' };
+type View = { kind: 'channel'; id: string } | { kind: 'dm'; id: string } | { kind: 'announcements' } | { kind: 'moderation' } | { kind: 'none' };
 
 interface Props {
   me: PublicProfile;
@@ -19,7 +20,10 @@ interface Props {
   onSessionExpired: () => void;
 }
 
-const UNREAD_POLL_MS = 60000;
+// Badges for channels you are NOT viewing are refreshed by one aggregate call
+// (no subscriptions to every channel): every 2 minutes while visible, on focus,
+// and when a personal hint (mention, DM, read on another device) arrives.
+const UNREAD_POLL_MS = 120000;
 const METRICS_FLUSH_MS = 60000;
 
 export const CommunityShell: React.FC<Props> = ({ me, isStaff, onSessionExpired }) => {
@@ -29,6 +33,7 @@ export const CommunityShell: React.FC<Props> = ({ me, isStaff, onSessionExpired 
   const [view, setView] = useState<View>({ kind: 'none' });
   const [conversations, setConversations] = useState<DirectConversation[]>([]);
   const [unread, setUnread] = useState<Record<string, { unread: number; mentions: number }>>({});
+  const [announcementUnread, setAnnouncementUnread] = useState<Record<string, number>>({});
   const [profiles, setProfiles] = useState<Record<string, PublicProfile>>({ [me.user_id]: me });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -81,7 +86,7 @@ export const CommunityShell: React.FC<Props> = ({ me, isStaff, onSessionExpired 
       setUnread((u) => ({ ...u, ...Object.fromEntries(list.map((c) => [c.id, { unread: c.unread_count, mentions: c.mention_count }])) }));
       setView((v) => {
         if (v.kind === 'channel' && list.some((c) => c.id === v.id)) return v;
-        if (v.kind === 'dm' || v.kind === 'moderation') return v;
+        if (v.kind === 'dm' || v.kind === 'moderation' || v.kind === 'announcements') return v;
         const first = list.find((c) => !c.archived_at && c.slug === 'general') || list.find((c) => !c.archived_at);
         return first ? { kind: 'channel', id: first.id } : { kind: 'none' };
       });
@@ -101,7 +106,8 @@ export const CommunityShell: React.FC<Props> = ({ me, isStaff, onSessionExpired 
   const refreshUnread = useCallback(async () => {
     if (document.visibilityState !== 'visible') return;
     try {
-      const summary = await api.getUnreadSummary();
+      const summary = await api.getBadges();
+      setAnnouncementUnread(Object.fromEntries(summary.announcements.map((a) => [a.club_id, a.unread])));
       setUnread((u) => ({
         ...u,
         ...Object.fromEntries(summary.channels.map((c) => [c.channel_id, { unread: c.unread_count, mentions: c.mention_count }])),
@@ -185,6 +191,10 @@ export const CommunityShell: React.FC<Props> = ({ me, isStaff, onSessionExpired 
   const activeChannel = view.kind === 'channel' ? channels.find((c) => c.id === view.id) : undefined;
   const activeConversation = view.kind === 'dm' ? conversations.find((c) => c.id === view.id) : undefined;
 
+  const onAnnouncementsRead = useCallback(() => {
+    if (activeClubId) setAnnouncementUnread((u) => ({ ...u, [activeClubId]: 0 }));
+  }, [activeClubId]);
+
   const onRead = useCallback((s: Scope) => {
     const key = s.channelId ?? `dm:${s.conversationId}`;
     setUnread((u) => ({ ...u, [key]: { unread: 0, mentions: 0 } }));
@@ -258,6 +268,20 @@ export const CommunityShell: React.FC<Props> = ({ me, isStaff, onSessionExpired 
             {activeClub?.timed_out_until && (
               <p className="mx-2 mb-2 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-800">Timed out until {new Date(activeClub.timed_out_until).toLocaleString()}</p>
             )}
+            <button
+              type="button"
+              onClick={() => { setView({ kind: 'announcements' }); setNavOpen(false); }}
+              aria-current={view.kind === 'announcements' ? 'page' : undefined}
+              className={`mb-1 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm ${view.kind === 'announcements' ? 'bg-sky-100 text-[#10233F] font-black' : (announcementUnread[activeClubId ?? ''] ?? 0) > 0 ? 'font-black text-slate-800 hover:bg-white' : 'text-slate-500 hover:bg-white'}`}
+            >
+              <Megaphone size={14} />
+              <span className="flex-1">Announcements</span>
+              {(announcementUnread[activeClubId ?? ''] ?? 0) > 0 && view.kind !== 'announcements' && (
+                <span className="rounded-full bg-[#0088E0] px-1.5 text-[10px] font-black text-white" aria-label={`${announcementUnread[activeClubId ?? '']} unread announcements`}>
+                  {announcementUnread[activeClubId ?? ''] > 98 ? '99+' : announcementUnread[activeClubId ?? '']}
+                </span>
+              )}
+            </button>
             <ul className="space-y-0.5">
               {visibleChannels.map((c) => {
                 const counts = unread[c.id] || { unread: 0, mentions: 0 };
@@ -317,7 +341,10 @@ export const CommunityShell: React.FC<Props> = ({ me, isStaff, onSessionExpired 
         )}
       </div>
 
-      <div className="flex items-center gap-2 border-t border-slate-100 p-3">
+      <p className="border-t border-slate-100 px-3 pt-2 text-[10px] leading-snug text-slate-400">
+        Unread counts for other channels update about every 2 minutes and when you return to this tab. The open conversation is live.
+      </p>
+      <div className="flex items-center gap-2 p-3">
         <Avatar profile={me} size="sm" />
         <div className="min-w-0">
           <p className="truncate text-sm font-black text-[#10233F]">{displayName(me)}</p>
@@ -343,7 +370,7 @@ export const CommunityShell: React.FC<Props> = ({ me, isStaff, onSessionExpired 
             <Menu size={18} />
           </button>
           <span className="truncate text-sm font-black text-[#10233F]">
-            {activeChannel ? `#${activeChannel.name}` : activeConversation ? displayName(activeConversation.other) : view.kind === 'moderation' ? 'Moderation' : activeClub?.name}
+            {activeChannel ? `#${activeChannel.name}` : activeConversation ? displayName(activeConversation.other) : view.kind === 'moderation' ? 'Moderation' : view.kind === 'announcements' ? 'Announcements' : activeClub?.name}
           </span>
         </div>
         {error && (
@@ -393,6 +420,14 @@ export const CommunityShell: React.FC<Props> = ({ me, isStaff, onSessionExpired 
               onSessionExpired={onSessionExpired}
               onRead={onRead}
               headerActions={<DirectHeaderActions conversation={activeConversation} onChanged={() => void loadConversations()} />}
+            />
+          ) : view.kind === 'announcements' && activeClub ? (
+            <AnnouncementsPanel
+              key={activeClub.club_id}
+              clubId={activeClub.club_id}
+              clubName={activeClub.name}
+              onSessionExpired={onSessionExpired}
+              onRead={onAnnouncementsRead}
             />
           ) : view.kind === 'moderation' && activeClub && canModerate ? (
             <ModerationPanel

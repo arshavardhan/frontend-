@@ -4,9 +4,11 @@
   "type": "module",
   "description": "Behavioral database tests: applies all migrations to a throwaway PostgreSQL 17 server and exercises RLS, RPCs and concurrency.",
   "scripts": {
-    "test": "node --test --test-concurrency=1 --test-timeout=600000 *.test.mjs",
+    "test": "node --test --test-concurrency=1 --test-timeout=600000 $(ls *.test.mjs | grep -v scale)",
     "load": "node load/db-load.mjs",
-    "load:realtime": "node load/realtime-load.mjs"
+    "load:realtime": "node load/realtime-load.mjs",
+    "test:scale": "node --test --test-timeout=900000 scale.test.mjs",
+    "load:hosted-ladder": "bash load/run-hosted-ladder.sh"
   },
   "devDependencies": {
     "embedded-postgres": "17.12.0-beta.19",

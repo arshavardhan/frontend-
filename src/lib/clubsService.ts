@@ -615,6 +615,8 @@ function mapMembershipRow(r: any): ClubMembership {
 export function describeServerError(error: { message?: string; code?: string; hint?: string } | null, fallback: string): string {
   if (!error) return fallback;
   const message = error.message || '';
+  // Server-side rules raise a short token (e.g. club_place_limit) with a human hint.
+  if (/^[a-z_]+$/.test(message) && error.hint) return error.hint;
   if (/rate_limited/.test(message)) return error.hint || 'Too many requests. Please wait a moment and try again.';
   if (error.code === '28000' || /JWT|not authenticated|Sign in/i.test(message)) return message.startsWith('Sign') ? message : 'Your session has expired. Please sign in again.';
   if (error.code === '42501' || /permission denied/i.test(message)) return message && !/permission denied/i.test(message) ? message : 'You do not have permission to do that.';
@@ -735,20 +737,62 @@ export async function saveClub(club: TeklozyClub): Promise<TeklozyClub> {
   return club;
 }
 
+/**
+ * Publishes one canonical announcement. `requestId` makes retries idempotent:
+ * reuse the same id when retrying after a network error.
+ */
 export async function addClubAnnouncement(
   clubId: string,
   title: string,
   content: string,
   isImportant = false,
-): Promise<void> {
+  visibility: 'members' | 'public' = 'members',
+  requestId: string = crypto.randomUUID(),
+): Promise<{ id: string; replayed: boolean }> {
   const client = requireSupabase();
-  const { error } = await client.rpc('publish_club_announcement', {
+  const { data, error } = await client.rpc('publish_club_announcement', {
     p_club_id: clubId,
     p_title: title,
     p_content: content,
     p_is_important: isImportant,
+    p_visibility: visibility,
+    p_client_request_id: requestId,
   });
   if (error) throw new Error(describeServerError(error, 'Could not publish the announcement.'));
+  return data as { id: string; replayed: boolean };
+}
+
+// -------------------------------------------------------------
+// Club places (at most N clubs: active memberships + pending applications)
+// -------------------------------------------------------------
+export interface ClubPlace {
+  club_id: string;
+  club_name: string;
+  kind: 'membership' | 'application';
+  status: string;
+  since: string;
+  application_id?: string;
+}
+export interface ClubPlaces {
+  limit: number;
+  used: number;
+  places: ClubPlace[];
+}
+
+export async function getMyClubPlaces(): Promise<ClubPlaces> {
+  const { data, error } = await requireSupabase().rpc('get_my_club_places');
+  if (error) throw new Error(describeServerError(error, 'Could not load your club places.'));
+  return data as ClubPlaces;
+}
+
+export async function withdrawClubApplication(applicationId: string): Promise<void> {
+  const { error } = await requireSupabase().rpc('withdraw_club_application', { p_application_id: applicationId });
+  if (error) throw new Error(describeServerError(error, 'Could not withdraw the application.'));
+}
+
+export async function leaveClub(clubId: string): Promise<void> {
+  const { error } = await requireSupabase().rpc('leave_club', { p_club_id: clubId });
+  if (error) throw new Error(describeServerError(error, 'Could not leave the club.'));
 }
 
 // -------------------------------------------------------------

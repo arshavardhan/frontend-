@@ -6,8 +6,8 @@
 // * Events are hints, not the source of truth: after every (re)subscribe the
 //   owner runs onResync() to fetch anything missed from PostgreSQL history.
 // * Browsers never broadcast; every event originates from the database.
-import type { RealtimeChannel } from '@supabase/supabase-js';
-import { requireSupabase } from '../supabase';
+import { isSupabaseConfigured, onAuthChange, requireSupabase } from '../supabase';
+import { SubscriptionRegistry, type ClientLike } from './subscriptions';
 import { toCommunityError } from './errors';
 import { logEvent, recordDisconnect, recordJoinFailure } from './metrics';
 
@@ -22,9 +22,18 @@ export interface ConnectionHandlers {
 
 const MAX_BACKOFF_MS = 30000;
 const REKEY_JITTER_MS = 5000;
+const VISIBLE_RESYNC_MIN_MS = 30000;
+
+/** Shared per-tab registry: one Realtime channel per topic. */
+export const subscriptions = new SubscriptionRegistry(() => requireSupabase() as unknown as ClientLike);
+if (isSupabaseConfigured) {
+  // Signing out (or the session ending) drops every subscription at once.
+  onAuthChange((session) => { if (!session) subscriptions.closeAll(); });
+}
 
 export class TopicConnection {
-  private channel: RealtimeChannel | null = null;
+  private release: (() => void) | null = null;
+  private topic: string | null = null;
   private stopped = false;
   private attempt = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -34,6 +43,16 @@ export class TopicConnection {
     if (this.status !== 'live' && !this.stopped) this.restart();
   };
   private readonly onOffline = () => this.setStatus('offline');
+  private lastResync = 0;
+  // A backgrounded tab may have been throttled or suspended by the browser:
+  // reconcile from the database when it becomes visible again (at most every 30 s).
+  private readonly onVisible = () => {
+    if (typeof document === 'undefined' || document.visibilityState !== 'visible' || this.stopped) return;
+    if (this.status !== 'live') { this.restart(); return; }
+    if (Date.now() - this.lastResync < VISIBLE_RESYNC_MIN_MS) return;
+    this.lastResync = Date.now();
+    void Promise.resolve(this.handlers.onResync?.()).catch(() => undefined);
+  };
 
   constructor(
     private readonly resolveTopic: () => Promise<string>,
@@ -46,6 +65,7 @@ export class TopicConnection {
     if (typeof window !== 'undefined') {
       window.addEventListener('online', this.onOnline);
       window.addEventListener('offline', this.onOffline);
+      document.addEventListener('visibilitychange', this.onVisible);
     }
     void this.connect();
   }
@@ -59,6 +79,7 @@ export class TopicConnection {
     if (typeof window !== 'undefined') {
       window.removeEventListener('online', this.onOnline);
       window.removeEventListener('offline', this.onOffline);
+      document.removeEventListener('visibilitychange', this.onVisible);
     }
   }
 
@@ -76,12 +97,14 @@ export class TopicConnection {
     this.handlers.onStatus?.(status, detail);
   }
 
-  private teardown() {
-    if (this.channel) {
-      const client = requireSupabase();
-      void client.removeChannel(this.channel);
-      this.channel = null;
+  private teardown(force = false) {
+    if (this.release) {
+      this.release();
+      this.release = null;
     }
+    // On rekey / errors the shared channel itself is stale: close it now.
+    if (force && this.topic) subscriptions.close(this.topic);
+    this.topic = null;
   }
 
   private async connect() {
@@ -105,43 +128,45 @@ export class TopicConnection {
     }
     if (generation !== this.generation || this.stopped) return;
 
-    const client = requireSupabase();
-    const channel = client.channel(topic, { config: { private: true } });
-    channel.on('broadcast', { event: '*' }, (message: { event: string; payload: Record<string, unknown> }) => {
-      if (generation !== this.generation) return;
-      if (message.event === 'rekey') {
-        // Topic key rotated (someone lost access). Re-authorise and rejoin after
-        // a random delay so a crowded channel does not reconnect all at once.
-        this.teardown();
-        if (this.retryTimer) clearTimeout(this.retryTimer);
-        this.setStatus('reconnecting', 'rekey');
-        this.retryTimer = setTimeout(() => this.restart(), Math.floor(Math.random() * REKEY_JITTER_MS));
-        return;
-      }
-      this.handlers.onEvent(message.event, message.payload ?? {});
+    this.topic = topic;
+    this.release = subscriptions.acquire(topic, {
+      onMessage: (event, payload) => {
+        if (generation !== this.generation) return;
+        if (event === 'rekey') {
+          // Topic key rotated (someone lost access). Re-authorise and rejoin after
+          // a random delay so a crowded channel does not reconnect all at once.
+          this.teardown(true);
+          if (this.retryTimer) clearTimeout(this.retryTimer);
+          this.setStatus('reconnecting', 'rekey');
+          this.retryTimer = setTimeout(() => this.restart(), Math.floor(Math.random() * REKEY_JITTER_MS));
+          return;
+        }
+        this.handlers.onEvent(event, payload);
+      },
+      onState: (state, err) => {
+        if (generation !== this.generation || this.stopped) return;
+        if (state === 'SUBSCRIBED') {
+          if (this.status === 'live') return;
+          this.attempt = 0;
+          this.setStatus('live');
+          this.lastResync = Date.now();
+          void Promise.resolve(this.handlers.onResync?.()).catch((error) =>
+            logEvent('warn', 'resync_failed', 'History catch-up failed', { scope: this.label, reason: String((error as Error)?.message) }),
+          );
+        } else if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT') {
+          recordJoinFailure();
+          logEvent('warn', 'realtime_join_failed', 'Realtime subscription failed', { scope: this.label, state, reason: err?.message });
+          this.scheduleRetry(err?.message, true);
+        } else if (state === 'CLOSED') {
+          recordDisconnect();
+          this.scheduleRetry('closed', true);
+        }
+      },
     });
-    channel.subscribe((state, err) => {
-      if (generation !== this.generation || this.stopped) return;
-      if (state === 'SUBSCRIBED') {
-        this.attempt = 0;
-        this.setStatus('live');
-        void Promise.resolve(this.handlers.onResync?.()).catch((error) =>
-          logEvent('warn', 'resync_failed', 'History catch-up failed', { scope: this.label, reason: String((error as Error)?.message) }),
-        );
-      } else if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT') {
-        recordJoinFailure();
-        logEvent('warn', 'realtime_join_failed', 'Realtime subscription failed', { scope: this.label, state, reason: err?.message });
-        this.scheduleRetry(err?.message);
-      } else if (state === 'CLOSED') {
-        recordDisconnect();
-        this.scheduleRetry('closed');
-      }
-    });
-    this.channel = channel;
   }
 
-  private scheduleRetry(reason?: string) {
-    this.teardown();
+  private scheduleRetry(reason?: string, force = false) {
+    this.teardown(force);
     if (this.stopped) return;
     this.attempt += 1;
     const delay = Math.min(MAX_BACKOFF_MS, 1000 * 2 ** Math.min(this.attempt, 5)) + Math.floor(Math.random() * 750);

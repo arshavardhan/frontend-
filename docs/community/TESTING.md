@@ -62,3 +62,13 @@ text; dropped-network send shows "Not sent" with Retry and the retry (same `clie
 delivers exactly once; moderator timeout via the Moderation panel; timed-out member sees a disabled
 composer; no uncaught page errors in any session. This catches UI/runtime defects but says nothing
 about the real backend; the database behavior is covered by the DB suite above.
+
+## Launch suites
+
+| File | Kind | Covers |
+| --- | --- | --- |
+| `backend/supabase/tests/launch.test.mjs` | local DB | third place refused; 4 concurrent applications → 1 succeeds; concurrent duplicate submissions → 1 row; concurrent approvals/reactivations; import guard; withdraw/leave release places; live revocation on leave (old topics refused, `rekey` sent); last-owner guard; audit without deletion; announcement dedup, single content-free emit, membership-authorised reads, cursor pagination with ties, monotonic read state, deletion; channel typing off; one emit per chat message |
+| `backend/supabase/tests/scale.test.mjs` | local DB, slow | 1,000 users / 1,000 messages, two-club invariant, busy channel pagination, badge and feed latency, index use |
+| `backend/supabase/tests/rollback.test.mjs` | local DB | migration 0011 down script |
+| `test/communityRealtime.test.mjs` | unit (fake client) | shared subscriptions, StrictMode grace, teardown, refresh coalescing, read-marker batching, subscription scope |
+| `test/ui/smoke.py` | **mocked** Supabase, real build in Chromium | journey + subscription lifecycle (no feed topic while chatting, no duplicate joins, feed only while open/visible, single read marker) |

@@ -96,3 +96,9 @@ CONNECTIONS=100 SCENARIO=distributed DURATION_S=60 node load/realtime-load.mjs
 
 It reports joins, join failures, send persistence p50/p95/p99, delivery lag p50/p95/p99, reconnect
 time and rate-limited sends. Watch Dashboard → Reports → Realtime during the run.
+
+## Launch measurements (28 Nov 2026)
+
+- `npm run test:scale` (local): 1,000 users, 1,000 messages, results in `load/results/scale-2026-11-28.json`.
+- `npm run load` with `USERS=100,500,1000`: `load/results/db-load-20261128-launch.json` (local database tier only).
+- Hosted (staging only, not run): `SUPABASE_URL=… SUPABASE_ANON_KEY=… LOAD_ACCOUNTS_FILE=… npm run load:hosted-ladder` — distributed 25→400 sockets, busy channel (20 senders) and announcement fan-out at 100→400 sockets; prints deliveries, payload bytes and an estimate of billed Realtime messages to compare with the usage page. Stays within Pro's 500-connection cap.

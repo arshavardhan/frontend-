@@ -184,3 +184,41 @@ export async function getAttachmentUrl(attachmentId: string, download: boolean):
 
 // Metrics ----------------------------------------------------------------------------
 export const reportClientMetrics = (payload: Record<string, number | null>) => rpc<void>('report_client_metrics', { p: payload });
+
+// Announcement feed ------------------------------------------------------------
+export interface Announcement {
+  id: string;
+  club_id: string;
+  title: string;
+  content: string;
+  is_important: boolean;
+  visibility: 'members' | 'public';
+  published_at: string;
+  author: PublicProfile | null;
+  replayed?: boolean;
+}
+export interface AnnouncementPage {
+  items: Announcement[];
+  has_more: boolean;
+  last_read_at: string | null;
+  last_read_id: string | null;
+  can_publish: boolean;
+}
+export const listAnnouncements = (clubId: string, before: { at: string; id: string } | null = null, limit = 20) =>
+  rpc<AnnouncementPage>('list_club_announcements', { p_club_id: clubId, p_before_at: before?.at ?? null, p_before_id: before?.id ?? null, p_limit: limit });
+export const markAnnouncementsRead = (clubId: string, upto: { at: string; id: string }) =>
+  rpc<unknown>('mark_announcements_read', { p_club_id: clubId, p_upto_at: upto.at, p_upto_id: upto.id });
+export const getAnnouncementTopic = (clubId: string) => rpc<string>('get_announcement_topic', { p_club_id: clubId });
+export const publishAnnouncement = (clubId: string, title: string, content: string, important: boolean, visibility: 'members' | 'public', requestId: string) =>
+  rpc<Announcement>('publish_club_announcement', {
+    p_club_id: clubId, p_title: title, p_content: content, p_is_important: important, p_visibility: visibility, p_client_request_id: requestId,
+  });
+export const deleteAnnouncement = (id: string) => rpc<void>('delete_club_announcement', { p_id: id });
+
+// One call for every badge: chat unread + mentions + announcement unread per club.
+export interface Badges {
+  channels: Array<{ channel_id: string; club_id: string; unread_count: number; mention_count: number }>;
+  conversations: Array<{ conversation_id: string; unread_count: number }>;
+  announcements: Array<{ club_id: string; unread: number }>;
+}
+export const getBadges = () => rpc<Badges>('get_badges');
