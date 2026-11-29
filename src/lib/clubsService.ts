@@ -684,14 +684,26 @@ export async function getMyClubPermissions(): Promise<ClubPermissions> {
   };
 }
 
-/** Reviewer view: RLS returns only applications the caller may review. */
-export async function getAllClubApplications(clubId?: string): Promise<ClubApplication[]> {
+export const REVIEW_PAGE_SIZE = 50;
+
+/**
+ * Reviewer view, one page at a time (newest first). RLS returns only
+ * applications the caller may review. `total` is the count the caller can see.
+ */
+export async function getAllClubApplications(
+  clubId?: string,
+  page = 0,
+  pageSize = REVIEW_PAGE_SIZE,
+): Promise<{ rows: ClubApplication[]; total: number }> {
   const client = requireSupabase();
-  let query = client.from('club_applications').select('*').order('created_at', { ascending: false });
+  const size = Math.min(Math.max(pageSize, 1), 200);
+  let query = client.from('club_applications').select('*', { count: 'exact' })
+    .order('created_at', { ascending: false }).order('id', { ascending: false })
+    .range(page * size, page * size + size - 1);
   if (clubId && clubId !== 'all') query = query.eq('club_id', clubId);
-  const { data, error } = await query;
+  const { data, error, count } = await query;
   if (error) throw new Error(describeServerError(error, 'Could not load applications.'));
-  return (data || []).map(mapApplicationRow);
+  return { rows: (data || []).map(mapApplicationRow), total: count ?? (data || []).length };
 }
 
 /**

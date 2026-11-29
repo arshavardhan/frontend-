@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&display=swap');
+/* DM Sans and Playfair Display are self-hosted via @fontsource (imported in src/main.jsx). */
 
 @keyframes heroReveal{from{opacity:0;transform:scale(1.06)}to{opacity:1;transform:scale(1)}}
 @keyframes copyIn{from{opacity:0;transform:translateY(25px)}to{opacity:1;transform:none}}

@@ -49,7 +49,7 @@ export default function App() {
       const hash = window.location.hash;
       if (hash.startsWith('#hackathon-payment')) return 'hackathon-payment';
       if (hash === '#hackathon-admin-payments') return 'hackathon-admin-payments';
-      if (path === '/login' || hash === '#login') return 'login';
+      if (path === '/login' || hash === '#login' || hash === '#signup') return 'login';
       if (path === '/team' || hash === '#team') return 'team';
       if (path === '/events' || hash.startsWith('#events')) return 'events';
       if (path === '/clubs' || hash === '#clubs') return 'clubs';
@@ -84,7 +84,7 @@ export default function App() {
         setCurrentView('hackathon-payment');
       } else if (hash === '#hackathon-admin-payments') {
         setCurrentView('hackathon-admin-payments');
-      } else if (path === '/login' || hash === '#login') {
+      } else if (path === '/login' || hash === '#login' || hash === '#signup') {
         setCurrentView('login');
       } else if (path === '/team' || hash === '#team') {
         setCurrentView('team');

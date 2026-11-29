@@ -77,11 +77,16 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
   // Same id for retries of one draft → the server stores it once.
   const [annRequestId, setAnnRequestId] = useState(() => crypto.randomUUID());
 
-  const loadData = async () => {
+  // Paginated: reviewers load 50 at a time instead of every application ever.
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
+  const loadData = async (nextPage = 0) => {
     setIsLoading(true);
     try {
-      const data = await getAllClubApplications();
-      setApplications(data);
+      const { rows, total: count } = await getAllClubApplications(undefined, nextPage);
+      setApplications((prev) => (nextPage === 0 ? rows : [...prev, ...rows.filter((r) => !prev.some((p) => p.id === r.id))]));
+      setTotal(count);
+      setPage(nextPage);
       setLoadError('');
     } catch (err: any) {
       setLoadError(err.message || 'Could not load applications.');
@@ -195,7 +200,7 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
       {loadError && (
         <div role="alert" className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center justify-between gap-3">
           <span>{loadError}</span>
-          <button type="button" onClick={loadData} className="font-bold underline">Retry</button>
+          <button type="button" onClick={() => loadData(0)} className="font-bold underline">Retry</button>
         </div>
       )}
       {/* Top Header */}
@@ -414,6 +419,13 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
           <div className="flex items-center justify-between text-xs text-slate-500 px-1">
             <span>
               Showing <strong>{filteredApplicants.length}</strong> matching applicants
+              {' '}(loaded {applications.length} of {total})
+              {applications.length < total && (
+                <button type="button" disabled={isLoading} onClick={() => loadData(page + 1)}
+                  className="ml-2 px-2.5 py-1 rounded-lg border border-slate-300 text-[11px] font-bold text-[#0088E0] disabled:opacity-50">
+                  {isLoading ? 'Loading…' : 'Load more'}
+                </button>
+              )}
             </span>
             <span className="text-[11px] text-slate-400">
               Rule-based classification active • Transparent non-automated decisions

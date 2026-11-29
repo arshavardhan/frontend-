@@ -79,8 +79,10 @@ const timedFetch: typeof fetch = (input, init = {}) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   const ms = /\/storage\/v1\/object/.test(url) ? UPLOAD_TIMEOUT_MS : API_TIMEOUT_MS;
   // Works on browsers without AbortSignal.timeout/any (older iOS Safari).
+  // Reported as AbortError so postgrest-js does not retry a timed-out GET three
+  // more times (it retries network errors, but never aborts).
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new DOMException('Request timed out', 'TimeoutError')), ms);
+  const timer = setTimeout(() => controller.abort(new DOMException('Request timed out after waiting for the server', 'AbortError')), ms);
   const outer = init.signal;
   if (outer) {
     if (outer.aborted) controller.abort(outer.reason);

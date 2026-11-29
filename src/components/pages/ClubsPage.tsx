@@ -115,6 +115,12 @@ export const ClubsPage: React.FC<ClubsPageProps> = ({
       />
 
       <main className="min-h-[75vh] px-4 sm:px-6 pt-20 sm:pt-[5.5rem] pb-16 max-w-7xl mx-auto">
+        {subView === 'discover' && loadError && (
+          <div role="alert" className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center justify-between gap-3">
+            <span>Your club records could not be loaded: {loadError}</span>
+            <button type="button" onClick={refreshData} className="font-bold underline shrink-0">Retry</button>
+          </div>
+        )}
         {subView === 'discover' && (
           <ClubsLandingView
             clubs={clubs}
