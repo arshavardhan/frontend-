@@ -588,7 +588,7 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
       // 2. Paid checkout only when staff have configured and opened it.
       if (!checkoutAvailable || !checkoutConfig?.termsVersion) {
         setSavedNotice(
-          `Your team is saved (reference ${summary.reference}) but is not confirmed yet. Online payment has not opened; we will email the team leader when it does.`
+          `Your details are saved. Payment is not available yet. Your place is not confirmed. (Reference ${summary.reference})`
         );
         return;
       }
@@ -1220,7 +1220,8 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
           </div>
           <div className="sidebar-note">
             <ShieldCheck size={16} />
-            <span>Dynamic calculation at <span className="tk-price"><span className="rupee">₹</span>150</span> per participant. Secure Cashfree checkout.</span>
+            <span>Dynamic calculation at <span className="tk-price"><span className="rupee">₹</span>150</span> per participant.{' '}
+              {checkoutConfig?.checkoutAvailable ? 'Secure Cashfree checkout.' : 'Online payment is not open yet; you can save your team now.'}</span>
           </div>
         </aside>
       </section>
@@ -1313,6 +1314,13 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                     {formError && (
                       <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#B91C1C', padding: '10px 14px', borderRadius: '10px', fontSize: '12.5px', fontWeight: 600, marginBottom: '14px' }}>
                         {formError}
+                      </div>
+                    )}
+                    {myRegistration && !isPaid && step === 0 && (
+                      <div role="status" style={{ background: '#F3F4F6', border: '1px solid #E5E7EB', color: '#374151', padding: '10px 14px', borderRadius: '10px', fontSize: '12.5px', marginBottom: '14px' }}>
+                        You saved team <b>{myRegistration.teamName}</b> (reference {myRegistration.reference}).{' '}
+                        {checkoutAvailable ? 'Payment is awaited' : 'Payment is not available yet'}; your place is <b>not confirmed</b>.
+                        Re-enter and save your details below to change them{detailsLocked ? ' (locked while a payment is open)' : ''}.
                       </div>
                     )}
                     {signedIn === false && step === 0 && (
@@ -1620,7 +1628,7 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                             </label>
                           ) : (
                             <div className="tk-pay-notice" role="status" style={{ marginTop: '12px', background: '#F3F4F6', border: '1px solid #E5E7EB', color: '#374151', padding: '10px 14px', borderRadius: '10px', fontSize: '12.5px' }}>
-                              Online payment has not opened yet. You can save your team now; it is <b>not confirmed</b> until payment is completed.
+                              Payment is not available yet. You can save your team&apos;s details now; your place is <b>not confirmed</b> until payment is available and verified.
                             </div>
                           )}
 
@@ -1674,8 +1682,8 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                     <div className="summary-payment">
                       <ShieldCheck />
                       <div>
-                        <b>Cashfree Payments</b>
-                        <small>End-to-end encrypted</small>
+                        <b>{checkoutConfig?.checkoutAvailable ? 'Cashfree Payments' : 'Payment not available yet'}</b>
+                        <small>{checkoutConfig?.checkoutAvailable ? 'Hosted checkout · card/UPI details never reach Teklozy' : 'Your place is confirmed only after payment is verified'}</small>
                       </div>
                     </div>
                   </aside>

@@ -431,3 +431,18 @@ test('staff views are restricted to management', async () => {
   const teams = await db.as(staff, (c) => c.query('select count(*) from public.hackathon_teams'));
   assert.ok(Number(teams.rows[0].count) > 0);
 });
+
+test('saved-but-unpaid registrations never reserve capacity', async () => {
+  await db.admin.query(`update public.hackathon_teams set status = 'Cancelled' where event_id = $1`, [EVENT]);
+  await openCheckout({ capacity: 1, capacity_unit: 'teams', over_capacity_action: 'waitlist' });
+  // Several teams save details but never pay.
+  for (let i = 0; i < 3; i += 1) await registeredUser();
+  const { user, ref } = await registeredUser();
+  await acceptTerms(user, ref);
+  const begin = await svc('begin_attempt', ref, user.id, 'SANDBOX');
+  assert.equal(begin.outcome, 'new', 'unpaid saved teams do not count toward the one available place');
+  const cfg = await db.as(null, (c) => rpc(c, 'get_hackathon_checkout_config', EVENT));
+  assert.equal(cfg.checkoutAvailable, true);
+  await db.admin.query(`update public.hackathon_teams set status = 'Cancelled' where event_id = $1`, [EVENT]);
+  await closeCheckout();
+});

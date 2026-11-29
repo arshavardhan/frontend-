@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -43,6 +43,9 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
   const [currentStep, setCurrentStep] = useState(1);
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Synchronous guard: a double-click fires twice before React re-renders.
+  // (The server is idempotent per club anyway; this avoids a second round trip.)
+  const submitLock = useRef(false);
   const [submittedApp, setSubmittedApp] = useState<ClubApplication | null>(null);
 
   // Lock background body scroll when modal is open
@@ -316,6 +319,8 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
       return;
     }
 
+    if (submitLock.current) return;
+    submitLock.current = true;
     setIsSubmitting(true);
     setErrorMessage('');
 
@@ -378,6 +383,7 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
     } catch (err: any) {
       setErrorMessage(privacy.toPrivacyError(err).message || 'Application submission failed. Please try again.');
     } finally {
+      submitLock.current = false;
       setIsSubmitting(false);
     }
   };

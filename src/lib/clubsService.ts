@@ -621,6 +621,7 @@ export function describeServerError(error: { message?: string; code?: string; hi
   if (error.code === '28000' || /JWT|not authenticated|Sign in/i.test(message)) return message.startsWith('Sign') ? message : 'Your session has expired. Please sign in again.';
   if (error.code === '42501' || /permission denied/i.test(message)) return message && !/permission denied/i.test(message) ? message : 'You do not have permission to do that.';
   if (/Failed to fetch|NetworkError/i.test(message)) return 'Could not reach the server. Check your connection and try again.';
+  if (/timed? ?out|TimeoutError|aborted/i.test(message)) return 'The server took too long to respond. Check your connection and try again; nothing is lost if you retry.';
   return message || fallback;
 }
 

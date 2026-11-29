@@ -5,7 +5,9 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // archive/ holds the retired standalone hackathon prototype (see archive/README.md);
+  // it is not built or deployed, so it is not linted with the shipped app.
+  globalIgnores(['dist', 'archive/**']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [

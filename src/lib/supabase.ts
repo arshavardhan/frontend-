@@ -69,6 +69,26 @@ const rememberAwareStorage = {
   },
 };
 
+/**
+ * Bounded network calls: a stalled mobile connection must end in a clear error,
+ * not a button that spins forever. File uploads get longer than API calls.
+ */
+export const API_TIMEOUT_MS = 30_000;
+const UPLOAD_TIMEOUT_MS = 120_000;
+const timedFetch: typeof fetch = (input, init = {}) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  const ms = /\/storage\/v1\/object/.test(url) ? UPLOAD_TIMEOUT_MS : API_TIMEOUT_MS;
+  // Works on browsers without AbortSignal.timeout/any (older iOS Safari).
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new DOMException('Request timed out', 'TimeoutError')), ms);
+  const outer = init.signal;
+  if (outer) {
+    if (outer.aborted) controller.abort(outer.reason);
+    else outer.addEventListener('abort', () => controller.abort(outer.reason), { once: true });
+  }
+  return fetch(input, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
+};
+
 function buildClient(): SupabaseClient | null {
   if (!isSupabaseConfigured) return null;
   if (typeof window !== 'undefined') {
@@ -86,6 +106,7 @@ function buildClient(): SupabaseClient | null {
       flowType: 'implicit',
     },
     realtime: { params: { eventsPerSecond: 10 } },
+    global: { fetch: timedFetch },
   });
   // Keep Realtime authorised with the current access token after refreshes,
   // sign-in and sign-out (private channels are authorised with this JWT).

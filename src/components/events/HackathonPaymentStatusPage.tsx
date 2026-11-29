@@ -145,7 +145,9 @@ export const HackathonPaymentStatusPage: React.FC<{ onBackToHackathon: () => voi
       case 'expired':
         return { icon: <Clock />, tone: 'bad', title: 'Payment session expired', body: 'The payment window closed before payment completed. Your registration is saved but NOT confirmed. Start a new payment below.' };
       case 'not_started':
-        return { icon: <Clock />, tone: 'info', title: 'Payment not started', body: 'Your registration is saved but NOT confirmed until payment is completed.' };
+        return config && !config.checkoutAvailable
+          ? { icon: <Clock />, tone: 'info', title: 'Payment is not available yet', body: 'Your details are saved. Payment is not available yet. Your place is not confirmed.' }
+          : { icon: <Clock />, tone: 'info', title: 'Awaiting payment', body: 'Your details are saved, but your place is NOT confirmed until payment is completed and verified.' };
       default:
         return { icon: <Clock />, tone: 'info', title: 'Payment pending', body: 'We have not received confirmation from Cashfree yet. Your registration is NOT confirmed until it does. If you completed payment, this can take a minute — use “Refresh status”. Please do not pay twice.' };
     }

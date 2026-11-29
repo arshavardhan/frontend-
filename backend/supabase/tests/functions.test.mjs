@@ -408,3 +408,24 @@ test('refund: staff-only, disabled until configured, records provider confirmati
   assert.deepEqual(team.rows[0], { payment_status: 'Refunded', status: 'Cancelled' });
   await openCheckout({ refunds_enabled: false });
 });
+
+test('missing merchant credentials give a controlled "payments unavailable" state, never a paid result', async () => {
+  const cf = fakeCashfree();
+  const deps = { ...makeDeps(cf), cashfree: null };
+  const t = await newTeam();
+  const create = await call(handleCreateOrder, deps, { registrationReference: t.ref }, t.token);
+  assert.equal(create.status, 503);
+  assert.equal(create.body.error, 'payments_not_configured');
+  const status = await call(handlePaymentStatus, deps, { refresh: true }, t.token);
+  assert.equal(status.status, 200);
+  assert.equal(status.body.summary.paymentStatus, 'Pending');
+  assert.notEqual(status.body.summary.view, 'paid_confirmed');
+  const reconcile = await call(handleReconcile, deps, {}, null, { 'x-cron-secret': 'cron-secret-123' });
+  assert.equal(reconcile.status, 503);
+  // A webhook cannot be accepted without the secret used to verify it.
+  const noSecret = { ...deps, settings: { ...deps.settings, secretKey: '' } };
+  const raw = JSON.stringify(webhookPayload('tkh26_x_a1'));
+  const forged = await call(handleWebhook, noSecret, raw, null, { 'x-webhook-timestamp': '1', 'x-webhook-signature': 'Zm9yZ2Vk' });
+  assert.equal(forged.status, 401);
+  assert.equal(cf.calls.length, 0);
+});
