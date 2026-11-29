@@ -32,6 +32,7 @@ import {
   exportApplicantsToCsv,
   addClubAnnouncement,
 } from '../../lib/clubsService';
+import { COMMUNICATION_ENABLED } from '../../config/features';
 import { getSecureResumeViewUrl } from '../../lib/storageService';
 
 interface ClubAdminPortalProps {
@@ -219,6 +220,7 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
+          {COMMUNICATION_ENABLED && (
           <button
             type="button"
             onClick={() => setViewTab(viewTab === 'applicants' ? 'announcements' : 'applicants')}
@@ -227,6 +229,7 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
             <Megaphone size={14} className="text-[#0088E0]" />
             <span>{viewTab === 'applicants' ? 'Post Announcement' : 'View Applicants'}</span>
           </button>
+          )}
           <button
             type="button"
             onClick={handleExportCsv}
@@ -245,7 +248,7 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
         </div>
       </div>
 
-      {viewTab === 'announcements' ? (
+      {COMMUNICATION_ENABLED && viewTab === 'announcements' ? (
         /* Announcement composer */
         <div className="bg-white rounded-2xl p-6 border border-slate-200 max-w-xl mx-auto space-y-4 text-xs">
           <h3 className="text-base font-black text-slate-900">Publish Club Announcement</h3>

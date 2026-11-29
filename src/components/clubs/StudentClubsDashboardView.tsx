@@ -224,7 +224,7 @@ export const StudentClubsDashboardView: React.FC<StudentClubsDashboardViewProps>
                 <div className="flex justify-between items-start">
                   <div>
                     <span className="text-[10px] font-extrabold tracking-widest uppercase text-sky-400 block">
-                      Teklozy Student Community
+                      Teklozy Student Clubs
                     </span>
                     <h4 className="text-xl font-black text-white mt-1">
                       Official Club Member
@@ -276,7 +276,8 @@ export const StudentClubsDashboardView: React.FC<StudentClubsDashboardViewProps>
                 <div className="p-3 bg-white/5 rounded-xl border border-white/5 text-[11px] text-slate-300 flex items-center gap-2">
                   <ShieldCheck size={16} className="text-sky-400 shrink-0" />
                   <span>
-                    Verified community credential. You now have access to club sprint channels, project workspaces, and peer review jams.
+                    Verified club membership, recorded on your Teklozy account and visible on any device you sign in from.
+                    Club leads will contact you about activities.
                   </span>
                 </div>
                 {onOpenCommunity && (

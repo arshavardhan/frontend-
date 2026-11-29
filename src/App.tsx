@@ -18,8 +18,15 @@ import { takeReturnAfterLogin } from './lib/hackathonPayments';
 import { useTeklozyJourney } from './hooks/useTeklozyJourney';
 import { legalViewFromHash, type LegalView } from './legal/routes';
 
-// The community app is code-split so the landing page bundle stays small.
-const CommunityPage = lazy(() => import('./components/community/CommunityPage'));
+import { COMMUNICATION_ENABLED } from './config/features';
+
+// The community app is deferred for this release. With the switch off, Vite
+// removes this import, so no community code ships or loads.
+// The check is written inline (not via COMMUNICATION_ENABLED) so the bundler can
+// fold it to a constant and drop the dynamic import when the switch is off.
+const CommunityPage = import.meta.env.VITE_FEATURE_COMMUNICATION === 'true'
+  ? lazy(() => import('./components/community/CommunityPage'))
+  : null;
 // Policy pages, Privacy Center and the grievance desk are code-split too.
 const LegalPage = lazy(() => import('./components/legal/LegalPage'));
 
@@ -47,7 +54,7 @@ export default function App() {
       if (path === '/events' || hash.startsWith('#events')) return 'events';
       if (path === '/clubs' || hash === '#clubs') return 'clubs';
       if (path === '/opportunities' || hash === '#opportunities') return 'opportunities';
-      if (path === '/community' || hash === '#community') return 'community';
+      if (COMMUNICATION_ENABLED && (path === '/community' || hash === '#community')) return 'community';
       return 'home';
     }
     return 'home';
@@ -92,7 +99,7 @@ export default function App() {
         setCurrentView('clubs');
       } else if (path === '/opportunities' || hash === '#opportunities') {
         setCurrentView('opportunities');
-      } else if (path === '/community' || hash === '#community') {
+      } else if (COMMUNICATION_ENABLED && (path === '/community' || hash === '#community')) {
         setCurrentView('community');
       } else {
         setCurrentView('home');
@@ -279,7 +286,7 @@ export default function App() {
         onOpenTeam={navigateToTeam}
         onOpenLogin={navigateToLogin}
         onOpenContact={() => setShowContactModal(true)}
-        onOpenCommunity={navigateToCommunity}
+        onOpenCommunity={COMMUNICATION_ENABLED ? navigateToCommunity : undefined}
       />
     );
   }
@@ -292,7 +299,7 @@ export default function App() {
     );
   }
 
-  if (currentView === 'community') {
+  if (currentView === 'community' && CommunityPage) {
     return (
       <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading community…</div>}>
         <CommunityPage onNavigateHome={navigateToHome} onOpenLogin={navigateToLogin} onOpenClubs={navigateToClubs} />

@@ -1407,7 +1407,7 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
                         <p className="font-bold text-slate-800">Before you submit — how your application is used</p>
                         <ul className="mt-1 list-disc pl-4 space-y-0.5">
                           <li>Reviewers of this club and Teklozy staff read your application to decide on membership and manage the club.</li>
-                          <li>Other members never see your e-mail, phone or answers. In the community you appear only by the username you choose.</li>
+                          <li>Other students never see your e-mail, phone, résumé or answers.</li>
                           <li>Applications that are not accepted are deleted after a set period. You can see, correct, download or delete your data in the Privacy Center.</li>
                           <li>We do not sell your data or use it to train AI models.</li>
                         </ul>

@@ -72,7 +72,7 @@ export const ClubPlacesCard: React.FC<{ onChanged?: () => void }> = ({ onChanged
                     </button>
                   ) : (
                     <button type="button" disabled={busy !== null}
-                      onClick={() => act(p.club_id, `Leave ${p.club_name}? You lose access to its channels and announcements immediately. Your record is kept; rejoining needs a new review.`, () => leaveClub(p.club_id))}
+                      onClick={() => act(p.club_id, `Leave ${p.club_name}? Your membership ends immediately and frees one of your two club places. Your history is kept; rejoining needs a new review.`, () => leaveClub(p.club_id))}
                       className="inline-flex items-center gap-1 rounded-full border border-red-200 px-3 py-1 text-xs font-bold text-red-700 disabled:opacity-50">
                       <DoorOpen size={12} /> {busy === p.club_id ? 'Leaving…' : 'Leave club'}
                     </button>

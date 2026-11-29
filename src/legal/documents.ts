@@ -35,7 +35,7 @@ export interface PolicyDocument {
   sections: PolicySection[];
 }
 
-const VERSION = '1.1.0-draft';
+const VERSION = '1.2.0-draft';
 
 export const TERMS: PolicyDocument = {
   slug: 'terms',
@@ -51,7 +51,8 @@ export const TERMS: PolicyDocument = {
       heading: '1. Who we are and what these terms cover',
       blocks: [
         'Teklozy is operated by {{legalEntityName}} ({{registrationDetails}}), {{registeredAddress}} ("Teklozy", "we", "us").',
-        'These Terms apply when you visit the Teklozy website, create an account, register for events, apply to student clubs, or use the club community (channels, direct messages, reactions and file sharing). Our Privacy Policy, Community Guidelines, Cookie & Browser Storage Notice and Grievance page form part of these Terms.',
+        { note: 'Available now: accounts, club discovery, club applications and memberships, event and hackathon registration, and the privacy and complaint tools. Not available yet: community chat, direct messages, presence and typing indicators, club channels, file sharing and the members\' announcement feed. Parts of this document that describe those features apply only once they launch, and we will publish an updated version before that happens.' },
+        'These Terms apply when you visit the Teklozy website, create an account, register for events, apply to student clubs, or (once it is available) use the club community (channels, direct messages, reactions and file sharing). Our Privacy Policy, Community Guidelines, Cookie & Browser Storage Notice and Grievance page form part of these Terms.',
         'If you do not agree to these Terms, please do not create an account or use the community.',
       ],
     },
@@ -151,10 +152,10 @@ export const PRIVACY: PolicyDocument = {
     {
       id: 'summary',
       heading: 'The short version',
-      blocks: [{
+      blocks: [{ note: 'Available now: accounts, club discovery, club applications and memberships, event and hackathon registration, and the privacy and complaint tools. Not available yet: community chat, direct messages, presence and typing indicators, club channels, file sharing and the members\' announcement feed. Parts of this document that describe those features apply only once they launch, and we will publish an updated version before that happens.' },{
         list: [
-          'We collect what you give us to apply to clubs, register for events, contact us and take part in the community, plus a small amount of technical data needed to run and secure the service.',
-          'Your username is shown to other members. Your e-mail, phone and application details are not shown to other members. Teklozy staff can link your username to your account.',
+          'We collect what you give us to apply to clubs, register for events, contact us and (once it launches) take part in the community, plus a small amount of technical data needed to run and secure the service.',
+          'Community features are not available yet. When they launch, your username will be shown to other members. Your e-mail, phone and application details are not shown to other members. Teklozy staff can link your username to your account.',
           'Channel messages are visible to members of that channel and its moderators. Direct messages are visible to the two participants; staff see one only if it is reported, or through restricted administrator database access. Messages are not end-to-end encrypted.',
           'We do not sell personal data, show ads, use third-party analytics, or train AI models on your data.',
           'Optional uses (résumé upload, programme e-mails) are off unless you switch them on, and you can switch them off at any time.',
@@ -184,6 +185,7 @@ export const PRIVACY: PolicyDocument = {
               ['Résumé file (optional)', 'Let reviewers of that application read it', 'Optional — only with your separate consent', 'You; reviewers of that club after an access check that is logged'],
               ['Event registration details, including teammates\' names and contact details you enter', 'Run the event and contact participants', 'Required to register', 'You; Teklozy event staff'],
               ['Contact-form messages', 'Answer your enquiry', 'Required to send a message', 'Teklozy staff'],
+              ['Payment records for paid event registrations: order and payment references, amount, currency, status and payment-method type. Card, UPI and bank details are entered on Cashfree\'s page and are not received by Teklozy', 'Confirm and reconcile payments and handle refunds', 'Only if you pay a registration fee online (online payment is not enabled yet)', 'You (status of your own payment); Teklozy event and finance staff'],
               ['Community profile: username, optional display name, avatar colour', 'Identify you to other members', 'Required to join the community', 'Members of clubs you belong to and people you message'],
               ['Messages, replies, reactions, mentions and files you share', 'Deliver them to the channel or person you chose', 'Your choice', 'Members of that channel or conversation; moderators and staff handling reports'],
               ['Read positions, typing and recent-activity signals', 'Show unread counts and who is active', 'Generated when you use the community', 'Read positions: only you. Activity: members of the same channel'],
@@ -230,6 +232,7 @@ export const PRIVACY: PolicyDocument = {
               ['Supabase', 'Database, authentication, file storage, real-time messaging, server functions, backups', 'Primary region: {{databaseRegion}}. Supabase states that some processing (for example support, monitoring and certain subprocessors) can occur outside the selected region.'],
               ['Vercel', 'Hosting and delivery of the website', '{{hostingRegion}}'],
               ['Google / GitHub', 'Only if you choose to sign in with them', 'According to their own privacy policies'],
+              ['Cashfree Payments', 'Payment processing for event registration fees, only once online payment is enabled', '{{tbc:Cashfree processing location to be confirmed}}'],
               ['E-mail delivery: {{emailProvider}}', 'Sign-in, password-reset and service e-mails', 'To be confirmed'],
             ],
           },
@@ -318,6 +321,13 @@ export const GUIDELINES: PolicyDocument = {
   summary: 'How we expect members to treat each other in Teklozy club channels and direct messages.',
   sections: [
     {
+      id: 'availability',
+      heading: 'When these guidelines apply',
+      blocks: [
+        { note: 'Club channels and direct messages are not available yet. These guidelines apply once they launch; accepting them is not needed to apply to a club.' },
+      ],
+    },
+    {
       id: 'spirit',
       heading: 'Be the club member you would want to meet',
       blocks: [
@@ -388,7 +398,7 @@ export const COOKIES: PolicyDocument = {
       id: 'overview',
       heading: 'Overview',
       blocks: [
-        'Teklozy does not use advertising or analytics cookies or trackers. We store a small amount of information in your browser\'s local and session storage so that sign-in and the community work. These items are strictly necessary for the features you use, so we do not ask for consent to them; if we ever add optional analytics, we will ask first.',
+        'Teklozy does not use advertising or analytics cookies or trackers. We store a small amount of information in your browser\'s local and session storage so that sign-in and the features you use work. These items are strictly necessary for the features you use, so we do not ask for consent to them; if we ever add optional analytics, we will ask first.',
         'Fonts are served from Teklozy\'s own website, not from a third-party font service.',
       ],
     },
@@ -403,11 +413,13 @@ export const COOKIES: PolicyDocument = {
             ['teklozy-auth-persist', 'Local storage', 'Remembers your "Remember me" choice', 'Until you sign out or clear storage'],
             ['teklozy_clubs_cache_v2', 'Local storage', 'Caches the public list of clubs so pages load quickly', 'Replaced on each visit'],
             ['teklozy_events_cache_v2', 'Local storage', 'Caches the public list of events', 'Replaced on each visit'],
-            ['teklozy-draft:…', 'Session storage', 'Keeps an unsent message draft if you switch channels or lose connection', 'Until the tab is closed or the message is sent'],
+            ['teklozy_one_percent_watchlist', 'Local storage', 'Remembers whether you asked to watch for the 1% Club opening', 'Until you change it or clear storage'],
+            ['teklozy_return_after_login', 'Session storage', 'Returns you to the hackathon page or payment-status page after you sign in (only those two pages are allowed)', 'Removed as soon as it is used, or when the tab is closed'],
+            ['teklozy-draft:…', 'Session storage', 'Only once community features launch: keeps an unsent message draft if you switch channels or lose connection', 'Until the tab is closed or the message is sent'],
           ],
         },
       }],
-      // Note: keep this table in sync with src/lib/browserStorage.ts.
+      // Note: keep this table in sync with every localStorage/sessionStorage key used in src/.
     },
     {
       id: 'providers',

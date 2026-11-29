@@ -24,7 +24,13 @@ function log(level: 'info' | 'warn' | 'error', event: string, fields: Record<str
   console[level](JSON.stringify({ ts: new Date().toISOString(), fn: 'finalize-attachment', event, ...fields }));
 }
 
+// Communication (including attachments) is deferred for this release. The
+// function refuses all work unless COMMUNICATION_ENABLED=true is set as an Edge
+// Function secret (see migration 202611300001). Do not deploy it until then.
+const COMMUNICATION_ENABLED = Deno.env.get('COMMUNICATION_ENABLED') === 'true';
+
 Deno.serve(async (req) => {
+  if (!COMMUNICATION_ENABLED) return json({ ok: false, reason: 'feature_disabled' }, 404);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ ok: false, reason: 'method_not_allowed' }, 405);
 

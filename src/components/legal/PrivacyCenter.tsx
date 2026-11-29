@@ -3,6 +3,7 @@ import { Download, Loader2, ShieldCheck, Trash2 } from 'lucide-react';
 import { requireSupabase } from '../../lib/supabase';
 import * as privacy from '../../lib/privacyService';
 import type { ConsentState, Eligibility, PolicyStatus, PrivacyRequest } from '../../lib/privacyService';
+import { COMMUNICATION_ENABLED } from '../../config/features';
 import { policyBySlug, type PolicySlug } from '../../legal/documents';
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
@@ -127,7 +128,7 @@ function PoliciesCard({ status, onChange }: { status: PolicyStatus; onChange: (s
 }
 
 const WITHDRAWAL_EFFECTS: Record<string, string> = {
-  club_application: 'Switching this off withdraws you from all clubs: your applications are deleted and your memberships end, so you also lose community access.',
+  club_application: 'Switching this off withdraws you from all clubs: your applications are deleted and your memberships end.',
   resume_processing: 'Switching this off deletes your uploaded résumé(s) from applications and from storage.',
   community_participation: 'Switching this off suspends your community access (reading, posting, presence). Your existing messages stay until you delete them or your account.',
   marketing_updates: 'Switching this off stops programme e-mails.',
@@ -142,7 +143,8 @@ function ConsentsCard({ consents, onChange }: { consents: ConsentState[]; onChan
   return (
     <Card id="pc-consents" title="Your consents" description="Switch each purpose on or off. Withdrawing is as easy as giving consent, and does not affect processing that already happened.">
       <ul className="space-y-3">
-        {consents.map((c) => (
+        {/* Community participation is only shown once communication features launch. */}
+        {consents.filter((c) => COMMUNICATION_ENABLED || c.purpose !== 'community_participation').map((c) => (
           <li key={c.purpose} className="rounded-xl border border-slate-100 p-3">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -182,7 +184,7 @@ function EligibilityCard({ eligibility, onChange }: { eligibility: Eligibility; 
     <Card id="pc-age" title="Age and eligibility">
       {eligibility.mode === 'not_configured' && (
         <p className="text-sm text-amber-900 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
-          Teklozy has not yet published its eligibility policy, so new applications and community sign-ups are paused.
+          Teklozy has not yet published its eligibility policy, so new club applications are paused.
         </p>
       )}
       {eligibility.declared ? (
@@ -238,7 +240,7 @@ function DetailsCard({ userId }: { userId: string }) {
       .then(({ data }) => { if (data) { setFullName(data.full_name ?? ''); setInstitution(data.institution_name ?? ''); } });
   }, [userId]);
   return (
-    <Card id="pc-details" title="Correct your details" description="Your username cannot be changed. To correct anything else (such as application answers or your date of birth), file a correction request below.">
+    <Card id="pc-details" title="Correct your details" description="Update your name and institution here. To correct anything else (such as application answers or your date of birth), file a correction request below.">
       <form className="grid sm:grid-cols-[1fr_1fr_auto] gap-2 items-end" onSubmit={(e) => { e.preventDefault(); void run(() => privacy.correctDetails(fullName, institution), 'Updated.'); }}>
         <div>
           <label htmlFor="pc-name" className="block text-xs font-bold text-slate-600 mb-1">Full name</label>
