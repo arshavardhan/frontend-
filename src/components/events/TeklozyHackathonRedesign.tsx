@@ -40,7 +40,6 @@ import { TeklozyEvent, EventRegistration } from '../../types/events';
 import {
   type CheckoutConfig,
   type RegistrationSummary,
-  FALLBACK_SUPPORT_EMAIL,
   acceptPaymentTerms,
   createPaymentOrder,
   formatInr,
@@ -379,7 +378,7 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
   const totalFeeMinor = reg.teamSize * feePerParticipantMinor;
   const totalFee = formatInr(totalFeeMinor).replace('₹', '');
   const checkoutAvailable = Boolean(checkoutConfig?.checkoutAvailable);
-  const supportEmail = checkoutConfig?.supportEmail || FALLBACK_SUPPORT_EMAIL;
+  const supportEmail = checkoutConfig?.supportEmail || null;
   const detailsLocked = Boolean(myRegistration?.attempt && ['ACTIVE', 'CREATING'].includes(myRegistration.attempt.status));
   const isPaid = myRegistration?.paymentStatus === 'Paid';
 
@@ -1643,7 +1642,8 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                             {checkoutConfig?.environment === 'SANDBOX' && checkoutAvailable ? ' TEST MODE: no real money is charged.' : ''}
                           </div>
                           <p style={{ fontSize: '11.5px', color: '#6b7280', margin: '8px 0 0' }}>
-                            Payment questions? Email <a href={`mailto:${supportEmail}`}>{supportEmail}</a> with your registration reference.
+                            Payment questions?{' '}
+                            {supportEmail ? <>Email <a href={`mailto:${supportEmail}`}>{supportEmail}</a></> : 'Use the Contact us form on this site'} with your registration reference.
                           </p>
                         </div>
                       </>
@@ -1757,7 +1757,8 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                     <p>
                       Your payment for reference <b>{confirmedPassId}</b> is verified, but your place is not confirmed yet
                       {myRegistration?.registrationStatus === 'Waitlisted' ? ' because the event is full; you are on the waitlist' : ''}.
-                      Our team will contact the team leader. Questions: <a href={`mailto:${supportEmail}`}>{supportEmail}</a>.
+                      Our team will contact the team leader. Questions:{' '}
+                      {supportEmail ? <a href={`mailto:${supportEmail}`}>{supportEmail}</a> : 'use the Contact us form'}.
                     </p>
                   </>
                 )}

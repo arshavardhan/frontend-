@@ -55,9 +55,12 @@ A responsive React + TypeScript + Vite website with a Supabase-backed login and 
 
 The frontend uses only the Supabase publishable/anon key. **Never put a Supabase `service_role` key in `.env`, source code, or a client bundle.**
 
-## Login-only website UI
+## Sign-up and login
 
-The public Sign Up tab and registration links have been removed from the UI. Existing accounts can still log in. If public account creation must also be blocked at the Supabase Auth service level, turn off **Authentication → Sign In / Providers → Allow new users to sign up** in the Supabase Dashboard. Do this only if account creation should be administrator-managed.
+Students create their own accounts ("Sign up (students)" on the login page, or `/#signup`) with e-mail verification,
+or sign in with Google once the provider is configured (docs/AUTH_SETUP.md). Every self-registered account is a
+**student**; mentor and management roles are assigned only by staff. Keep **Allow new users to sign up** and
+**Confirm email** enabled in Supabase Authentication settings.
 
 ## Pages
 
@@ -74,6 +77,14 @@ Vercel's SPA rewrite is configured in `vercel.json` so direct route visits resol
 - Placement metrics that were not backed by updated source figures have been replaced with a notice that verified figures will be published when supplied.
 - Events and career listings are empty-state placeholders; no synthetic events or jobs are shown. Unconfirmed sample team profiles and numeric team/placement claims are also withheld until real details are supplied.
 - The existing company email and LinkedIn destination have been retained because updated official values were not supplied.
+
+## Release 2026-12: scope and open decisions
+
+* What ships and what is deferred (community chat etc. is switched off): [`docs/RELEASE_SCOPE.md`](docs/RELEASE_SCOPE.md)
+* Everything that still needs an owner decision or external setup: [`docs/RELEASE_DECISIONS.md`](docs/RELEASE_DECISIONS.md)
+* Authentication and Google sign-in setup: [`docs/AUTH_SETUP.md`](docs/AUTH_SETUP.md)
+* Turning on Cashfree later: [`docs/payments/CASHFREE_ACTIVATION.md`](docs/payments/CASHFREE_ACTIVATION.md)
+* Database tests: `cd backend/supabase/tests && npm ci && npm test` (embedded PostgreSQL; run as a normal user, it refuses to start as root)
 
 ## Hackathon registration payments (Cashfree)
 

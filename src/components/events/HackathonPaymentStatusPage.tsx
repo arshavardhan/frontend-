@@ -3,7 +3,6 @@ import { ArrowLeft, CheckCircle2, Clock, RefreshCw, ShieldCheck, XCircle, AlertT
 import {
   type CheckoutConfig,
   type RegistrationSummary,
-  FALLBACK_SUPPORT_EMAIL,
   createPaymentOrder,
   formatInr,
   friendlyPaymentError,
@@ -112,7 +111,7 @@ export const HackathonPaymentStatusPage: React.FC<{ onBackToHackathon: () => voi
     }
   };
 
-  const supportEmail = config?.supportEmail || FALLBACK_SUPPORT_EMAIL;
+  const supportEmail = config?.supportEmail || null;
   const view = summary?.view;
 
   const content = (() => {
@@ -206,7 +205,8 @@ export const HackathonPaymentStatusPage: React.FC<{ onBackToHackathon: () => voi
         </div>
 
         <p className="tk-paystatus-support">
-          Need help? Email <a href={`mailto:${supportEmail}`}>{supportEmail}</a>
+          Need help?{' '}
+          {supportEmail ? <>Email <a href={`mailto:${supportEmail}`}>{supportEmail}</a></> : 'Use the Contact us form on the Teklozy site'}
           {summary ? <> with reference <b>{summary.reference}</b></> : null}. Never share card details, OTPs or UPI PINs with anyone.
         </p>
       </div>

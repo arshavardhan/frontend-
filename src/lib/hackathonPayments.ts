@@ -11,8 +11,10 @@ const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/$/, ''
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
 export const HACKATHON_EVENT_ID = 'teklozy-hackathon-2026';
-/** Shown only if staff have not configured a support email; taken from the site's existing contact address. */
-export const FALLBACK_SUPPORT_EMAIL = 'contact@teklozy.com';
+// No support address is hard-coded: the site publishes two conflicting
+// addresses and neither is confirmed as a support channel
+// (docs/privacy/OPERATOR_REQUEST.md). Until payments.event_config.support_email
+// is set, pages point to the site's Contact us form instead.
 
 export interface CheckoutConfig {
   eventId: string;
