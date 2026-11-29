@@ -391,6 +391,8 @@ export const handleRefund = browserEndpoint(async (req, deps) => {
   const registrationId = String(body.registrationId ?? '');
   const amountMinor = Number(body.amountMinor);
   const reason = String(body.reason ?? '').trim();
+  const orderId = body.orderId == null || body.orderId === '' ? null : String(body.orderId);
+  if (orderId !== null && !/^[A-Za-z0-9_-]{3,45}$/.test(orderId)) throw new HttpError(400, 'invalid_order_id');
   if (!/^[0-9a-f-]{36}$/.test(registrationId) || !Number.isSafeInteger(amountMinor) || amountMinor <= 0
       || reason.length < 3 || reason.length > 100) {
     throw new HttpError(400, 'invalid_request');
@@ -399,7 +401,9 @@ export const handleRefund = browserEndpoint(async (req, deps) => {
   if (deps.settings.environment === 'PRODUCTION' && !deps.settings.productionEnabled) {
     throw new HttpError(503, 'production_payments_disabled');
   }
-  const begin = await deps.db.call('begin_refund', [registrationId, user.id, amountMinor, reason, deps.settings.environment]);
+  // Fees are non-refundable; the database only allows duplicate or wrong-amount
+  // payments to be refunded unless refunds_enabled is switched on.
+  const begin = await deps.db.call('begin_refund', [registrationId, user.id, amountMinor, reason, deps.settings.environment, orderId]);
   if (!begin.ok) return json({ error: begin.reason }, begin.reason === 'forbidden' ? 403 : 422);
   const refund = begin.refund;
   try {

@@ -138,8 +138,8 @@ test('registration requires sign-in, validates input and ignores any client-supp
   await assert.rejects(db.as(user, (c) => rpc(c, 'upsert_my_hackathon_registration', teamPayload({ leaderPhone: '12345' }))),
     /mobile number/);
   await assert.rejects(db.as(user, (c) => rpc(c, 'upsert_my_hackathon_registration',
-    teamPayload({ leaderEmail: 'same@example.test',
-      members: [{ fullName: 'Dup', email: 'SAME@example.test', phone: '9876501234', college: 'CIET' }] }))), /different email/);
+    teamPayload({
+      members: [{ fullName: 'Dup', email: user.email.toUpperCase(), phone: '9876501234', college: 'CIET' }] }))), /different email/);
 
   // Updating while unpaid replaces the details and recomputes the amount on the server.
   const bigger = teamPayload({ members: [1, 2, 3].map((n) => ({ fullName: `M${n}`, email: `big${seq}m${n}@example.test`,

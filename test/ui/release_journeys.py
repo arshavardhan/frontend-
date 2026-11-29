@@ -77,9 +77,13 @@ class Mock:
                 return await ok(self.places)
             if fn == "get_hackathon_checkout_config":
                 return await ok({"eventId": "teklozy-hackathon-2026", "feePerParticipantMinor": 15000, "currency": "INR", "minTeamSize": 2,
-                    "maxTeamSize": 4, "paymentBasis": "team", "registrationDeadline": "2026-12-12T18:29:00Z", "termsVersion": None,
-                    "refundPolicyUrl": None, "taxNote": None, "supportEmail": None, "environment": "SANDBOX",
-                    "checkoutAvailable": False, "blockers": ["refund_policy", "checkout_disabled"]})
+                    "maxTeamSize": 4, "paymentBasis": "team", "registrationDeadline": "2026-12-12T18:29:00Z", "termsVersion": "hackathon-2026-v1",
+                    "refundPolicyUrl": "/#hackathon-terms", "taxNote": "The fee is ₹150 per participant, inclusive of all applicable taxes, and is non-refundable.",
+                    "supportEmail": None, "environment": "SANDBOX",
+                    "checkoutAvailable": self.config_open, "blockers": [] if self.config_open else ["checkout_disabled"]})
+            if fn == "accept_hackathon_payment_terms":
+                self.calls.append(("TERMS", json.loads(body).get("p_terms_version"), "", ""))
+                return await ok({**(self.summary or {}), "termsAccepted": True})
             if fn == "get_my_hackathon_registration":
                 return await ok(self.summary)
             if fn == "upsert_my_hackathon_registration":
@@ -206,7 +210,7 @@ async def main():
         m = Mock(); ctx = await new_ctx(b, m, signed_in=True); pg = await ctx.new_page()
         await pg.goto(BASE + "/#events/teklozy-hackathon-2026", wait_until="networkidle"); await pg.wait_for_timeout(2500)
         await pg.click("text=Register now"); await pg.wait_for_timeout(1000)
-        f = pg.locator(".registration-modal input"); vals = ["Asha Rao", "asha@example.test", "9876543210", "CIET", "CSE"]; k = 0
+        f = pg.locator(".registration-modal input:not([readonly])"); vals = ["Asha Rao", "9876543210", "CIET", "CSE"]; k = 0
         for i in range(await f.count()):
             el = f.nth(i)
             if await el.is_visible() and k < len(vals): await el.fill(vals[k]); k += 1
@@ -225,9 +229,38 @@ async def main():
         await pg.screenshot(path=f"{OUT}/H-hackathon-saved.png")
         await ctx.close()
 
+        # H2. Checkout open (sandbox): terms page, two required checkboxes, leader e-mail locked to the account
+        m = Mock(); m.config_open = True; ctx = await new_ctx(b, m, signed_in=True); pg = await ctx.new_page()
+        await pg.goto(BASE + "/#events/teklozy-hackathon-2026", wait_until="networkidle"); await pg.wait_for_timeout(2500)
+        await pg.click("text=Register now"); await pg.wait_for_timeout(1500)
+        email_field = pg.locator(".registration-modal input[type=email]").first
+        check("leader e-mail is the signed-in account and read-only",
+              (await email_field.input_value()) == USER["email"] and await email_field.get_attribute("readonly") is not None)
+        f = pg.locator(".registration-modal input:not([readonly])"); vals = ["Asha Rao", "9876543210", "CIET", "CSE"]; k = 0
+        for i in range(await f.count()):
+            el = f.nth(i)
+            if await el.is_visible() and k < len(vals): await el.fill(vals[k]); k += 1
+        await pg.click(".registration-actions >> text=Continue"); await pg.wait_for_timeout(500)
+        f = pg.locator(".registration-modal input"); vals2 = ["Byte Me", "Ravi K", "ravi@example.test", "9123456789", "CIET"]; k = 0
+        for i in range(await f.count()):
+            el = f.nth(i)
+            if await el.is_visible() and k < len(vals2): await el.fill(vals2[k]); k += 1
+        await pg.click(".registration-actions >> text=Continue"); await pg.wait_for_timeout(800)
+        pay = pg.locator(".registration-actions .pill-button.dark")
+        txt = await pg.inner_text(".registration-modal")
+        check("review step explains non-refundable, tax-inclusive, team payment", "non-refundable" in txt and "inclusive of all applicable taxes" in txt and "One payment per team" in txt)
+        check("pay disabled until both boxes are ticked", await pay.is_disabled())
+        await pg.check(".tk-pay-terms input")
+        check("pay still disabled with only the terms box", await pay.is_disabled())
+        await pg.check(".tk-pay-nonrefundable input")
+        check("pay enabled after both boxes", not await pay.is_disabled())
+        check("terms link opens the Hackathon Terms page", await pg.locator(".tk-pay-terms a[href='#hackathon-terms']").count() == 1)
+        await pg.screenshot(path=f"{OUT}/H2-terms-checkboxes.png")
+        await ctx.close()
+
         # I. Deep links and reloads on mobile
         m = Mock(); ctx = await new_ctx(b, m); pg = await ctx.new_page()
-        for h, expect in [("#privacy-center", "Sign in"), ("#terms", "Terms of Use"), ("#privacy", "Available now"),
+        for h, expect in [("#hackathon-terms", "Fees are non-refundable"), ("#privacy-center", "Sign in"), ("#terms", "Terms of Use"), ("#privacy", "Available now"),
                           ("#hackathon-payment?order_id=tkh26_abcdef1234_a1", "Sign in to see your payment")]:
             await pg.goto(BASE + "/" + h, wait_until="networkidle"); await pg.reload(wait_until="networkidle"); await pg.wait_for_timeout(1500)
             check(f"deep link + reload {h}", expect in await pg.inner_text("body"))

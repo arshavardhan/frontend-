@@ -73,6 +73,10 @@ and deprecated; drop them after confirming they are empty.
 
 ## Before checkout can open
 
+> **Update 29 Nov 2026:** migration `202611300005` sets the owner's decisions (teams, admit all paid teams,
+> non-refundable, ₹150 inclusive of all applicable taxes, Hackathon Terms `hackathon-2026-v1`). The only
+> remaining blocker is `checkout_disabled`; see `../../LAUNCH_TODO.md`. The table below is kept for reference.
+
 `select public.get_hackathon_checkout_config('teklozy-hackathon-2026');` lists `blockers`. Checkout opens only when
 the list is empty. Values already set from the repository: fee ₹150/participant (15000 paise), INR, teams of 2–4,
 deadline 12 Dec 2026 23:59 IST, capacity 250, SANDBOX. Still required from the organisers:

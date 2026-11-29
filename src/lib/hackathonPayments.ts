@@ -111,6 +111,9 @@ const FRIENDLY: Record<string, string> = {
   payments_not_configured: 'Online payment is not open yet.',
   environment_mismatch: 'Online payment is not open yet.',
   too_many_attempts: 'Too many payment attempts. Please contact support.',
+  refunds_disabled: 'Registration fees are non-refundable. Only duplicate or wrong-amount payments can be refunded.',
+  amount_exceeds_paid: 'That is more than was paid on this order.',
+  not_refundable: 'There is no payment on this order to refund.',
   not_found: 'We could not find that registration for your account.',
   refunded: 'This registration has been refunded.',
   try_again: 'Please try again.',
@@ -211,8 +214,9 @@ export function getPaymentStatus(orderId: string | null, refresh: boolean): Prom
   return fn('hackathon-payment-status', { orderId, refresh });
 }
 
-export function requestRefund(registrationId: string, amountMinor: number, reason: string) {
-  return fn<{ refund: { refund_id: string; status: string } }>('hackathon-refund', { registrationId, amountMinor, reason });
+/** Staff only. Fees are non-refundable: the server accepts this only for duplicate or wrong-amount payments. */
+export function requestRefund(registrationId: string, amountMinor: number, reason: string, orderId?: string) {
+  return fn<{ refund: { refund_id: string; status: string } }>('hackathon-refund', { registrationId, amountMinor, reason, orderId });
 }
 
 export interface AdminPaymentRow {

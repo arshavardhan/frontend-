@@ -59,13 +59,20 @@ export const HackathonPaymentsAdmin: React.FC<{ onBack: () => void }> = ({ onBac
     }
   };
 
-  const refund = async (row: AdminPaymentRow) => {
-    if (!row.amountMinor || refundBusy) return;
-    const reason = window.prompt(`Refund ${formatInr(row.amountMinor)} to ${row.teamName}? Enter a reason (3–100 characters):`);
+  // Fees are non-refundable. Only a duplicate payment (a second successful
+  // order for an already-paid team) or a wrong-amount payment can be refunded;
+  // the server enforces this.
+  const refundable = (row: AdminPaymentRow, a: AdminPaymentRow['attempts'][number]) =>
+    a.payments.some((p) => p.status === 'SUCCESS') &&
+    (a.status === 'AMOUNT_MISMATCH' || a.payments.some((p) => p.duplicate) || (row.paymentStatus === 'Paid' && a.orderId !== row.paidOrderId));
+  const refund = async (row: AdminPaymentRow, a: AdminPaymentRow['attempts'][number]) => {
+    const paid = a.payments.filter((p) => p.status === 'SUCCESS').reduce((sum, p) => sum + p.amountMinor, 0);
+    if (!paid || refundBusy) return;
+    const reason = window.prompt(`Refund the extra payment of ${formatInr(paid)} on ${a.orderId} for ${row.teamName}? Enter a reason (3–100 characters):`, 'Duplicate payment');
     if (!reason || reason.trim().length < 3) return;
     setRefundBusy(row.registrationId);
     try {
-      const result = await requestRefund(row.registrationId, row.amountMinor, reason.trim().slice(0, 100));
+      const result = await requestRefund(row.registrationId, paid, reason.trim().slice(0, 100), a.orderId);
       setError(`Refund ${result.refund.refund_id}: ${result.refund.status}`);
       await refresh();
     } catch (err) {
@@ -110,7 +117,7 @@ export const HackathonPaymentsAdmin: React.FC<{ onBack: () => void }> = ({ onBac
       </div>
       <p className="tk-payadmin-note">
         Open orders are re-checked with Cashfree every few minutes by the reconciliation job. Statuses here come only from
-        verified provider data. The Refund button is refused by the server unless refunds are enabled in payments.event_config.
+        verified provider data. Registration fees are non-refundable; "Refund extra payment" appears only for duplicate or wrong-amount payments.
       </p>
       {error && <div className="tk-paystatus-error" role="alert"><AlertTriangle size={15} /> {error}</div>}
 
@@ -146,11 +153,12 @@ export const HackathonPaymentsAdmin: React.FC<{ onBack: () => void }> = ({ onBac
                     <td>{r.needsReview ? <span className="flag">{r.reviewReason}</span> : ''}</td>
                     <td className="actions">
                       <button type="button" onClick={() => showAudit(r.registrationId)}>{audit?.id === r.registrationId ? 'Hide' : 'History'}</button>
-                      {r.paymentStatus === 'Paid' && (
-                        <button type="button" onClick={() => refund(r)} disabled={refundBusy !== null}>
-                          {refundBusy === r.registrationId ? 'Refunding…' : 'Refund'}
+                      {r.attempts.filter((a) => refundable(r, a)).map((a) => (
+                        <button key={a.orderId} type="button" onClick={() => refund(r, a)} disabled={refundBusy !== null}
+                          title="Fees are non-refundable; this returns a duplicate or wrong-amount payment">
+                          {refundBusy === r.registrationId ? 'Refunding…' : `Refund extra payment (${a.orderId.slice(-3)})`}
                         </button>
-                      )}
+                      ))}
                     </td>
                   </tr>
                   {audit?.id === r.registrationId && (

@@ -1,5 +1,7 @@
 # Open decisions and external dependencies (release 2026-12)
 
+Step-by-step owner checklist: [`../LAUNCH_TODO.md`](../LAUNCH_TODO.md).
+
 This is the single list of things the code **cannot** decide or verify. Nothing below has been invented in the
 product. Until each item is resolved, the related flow stays unavailable or shows a visible
 "[to be confirmed]" marker. Operator, legal and privacy details are expanded in
@@ -17,13 +19,13 @@ product. Until each item is resolved, the related flow stays unavailable or show
 
 | # | Decision | Column in `payments.event_config` |
 |---|---|---|
-| 4 | Does capacity 250 count **participants** or **teams**? | `capacity_unit` |
-| 5 | Refund and cancellation policy (published page + version label) | `refund_policy_url`, `terms_version` |
-| 6 | Tax treatment of the ₹150 fee (GST inclusive, exclusive or not applicable) and the exact wording shown | `tax_note` |
-| 7 | Paid after the last place was taken: `waitlist` (refund or admit manually) or `admit` | `over_capacity_action` |
-| 8 | Support address for payment questions | `support_email` |
+| 4 | ~~Capacity unit~~ **Decided 29 Nov:** teams; ~100 expected, more accepted | `capacity_unit = teams` |
+| 5 | ~~Refund policy~~ **Decided:** non-refundable (duplicate/wrong-amount payments returned). Still open: event cancelled/postponed by Teklozy | `/#hackathon-terms`, `terms_version = hackathon-2026-v1` |
+| 6 | ~~Tax wording~~ **Decided:** ₹150 inclusive of all applicable taxes. Still open: GST liability (ask your CA) | `tax_note` |
+| 7 | ~~Over capacity~~ **Decided:** `admit` (all paid teams confirmed) | `over_capacity_action` |
+| 8 | Support address for payment questions (optional; pages point to the Contact form meanwhile) | `support_email` |
 | 9 | How long payment records are kept after account erasure (personal data is already stripped) | retention schedule |
-| 10 | Whether hackathon registration should require the same age/policy steps as club applications (today: sign-in only) | product decision |
+| 10 | Whether hackathon registration should require the same age/policy steps as club applications (today: sign-in + Hackathon Terms) | product decision |
 | 11 | Cashfree merchant account, KYC activation, sandbox and production keys, domain approval | see [payments/CASHFREE_ACTIVATION.md](payments/CASHFREE_ACTIVATION.md) |
 
 Fee (₹150 per participant), INR, team size 2–4, deadline 12 Dec 2026 23:59 IST and capacity 250 come from the existing

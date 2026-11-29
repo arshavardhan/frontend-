@@ -110,3 +110,28 @@ describe('Teklozy Hackathon 2026 Unified Tabs & Updates Quality Gate', () => {
     assert.match(redesignCode, /className="registration-modal"/);
   });
 });
+
+describe('Hackathon payment rules (owner decisions 29 Nov 2026)', () => {
+  const terms = fs.readFileSync('src/lib/hackathonTerms.ts', 'utf8');
+  const redesign = fs.readFileSync('src/components/events/TeklozyHackathonRedesign.tsx', 'utf8');
+  const migration = fs.readFileSync('backend/supabase/migrations/202611300005_hackathon_business_rules.sql', 'utf8');
+
+  test('terms version matches the server configuration', () => {
+    const version = terms.match(/HACKATHON_TERMS_VERSION = '([^']+)'/)[1];
+    assert.match(migration, new RegExp(`terms_version = '${version}'`));
+  });
+
+  test('fee is non-refundable, tax-inclusive and paid by the leader for the team', () => {
+    assert.match(terms, /non-refundable/i);
+    assert.match(terms, /inclusive of all applicable taxes/);
+    assert.match(terms, /only person who pays/);
+    assert.match(migration, /capacity_unit = 'teams'/);
+    assert.match(migration, /over_capacity_action = 'admit'/);
+  });
+
+  test('payment requires accepting the terms and acknowledging non-refundability', () => {
+    assert.match(redesign, /href="#hackathon-terms"/);
+    assert.match(redesign, /nonRefundableChecked/);
+    assert.match(redesign, /!termsChecked \|\| !nonRefundableChecked/);
+  });
+});

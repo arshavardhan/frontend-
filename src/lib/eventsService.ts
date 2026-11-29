@@ -79,7 +79,7 @@ export const INITIAL_EVENTS: TeklozyEvent[] = [
       },
       {
         question: 'What is the registration fee?',
-        answer: 'The registration fee is ₹150 per participant (2 members = ₹300, 3 members = ₹450, 4 members = ₹600). Every participant receives merchandise and a verified certificate.',
+        answer: 'The registration fee is ₹150 per participant (2 members = ₹300, 3 members = ₹450, 4 members = ₹600). Every participant receives merchandise and a verified certificate. The fee is inclusive of all applicable taxes, paid once by the team leader for the whole team, and non-refundable.',
       },
       {
         question: 'Is the hackathon offline or hybrid?',

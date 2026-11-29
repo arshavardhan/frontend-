@@ -56,11 +56,12 @@ Run every line of [SANDBOX_TESTING.md](SANDBOX_TESTING.md) with test keys and re
 (`backend/supabase/tests/payments.test.mjs`, `functions.test.mjs`).
 
 ## 8. Outstanding business decisions
-Capacity unit, refund policy + terms version, tax wording, over-capacity handling, support address and financial
-record retention. See [../RELEASE_DECISIONS.md](../RELEASE_DECISIONS.md) items 4–11. Then, in SQL:
+Decided and configured by migration `202611300005`: teams, admit all paid teams, non-refundable,
+₹150 inclusive of all applicable taxes, Hackathon Terms `hackathon-2026-v1` at `/#hackathon-terms`.
+Still open: GST liability (CA), fees if the event is cancelled/postponed, support address, financial-record
+retention ([../RELEASE_DECISIONS.md](../RELEASE_DECISIONS.md)). The only remaining switch:
 ```sql
-update payments.event_config set capacity_unit = '…', terms_version = '…', refund_policy_url = '…', tax_note = '…',
-  over_capacity_action = '…', support_email = '…', checkout_enabled = true
+update payments.event_config set checkout_enabled = true
 where event_id = 'teklozy-hackathon-2026';   -- environment stays 'SANDBOX' for testing
 ```
 

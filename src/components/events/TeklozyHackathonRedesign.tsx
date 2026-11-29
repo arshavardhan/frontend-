@@ -51,6 +51,7 @@ import {
   rememberReturnAfterLogin,
   saveMyRegistration,
 } from '../../lib/hackathonPayments';
+import { getCurrentUser } from '../../lib/supabase';
 
 // ₹150 per participant is the fee published on this page; the server's
 // payments.event_config is authoritative and is shown once loaded.
@@ -216,7 +217,7 @@ const FAQS_DATA = [
   ],
   [
     'What is the registration fee and how is it calculated?',
-    'The registration fee is strictly ₹150 per participant. It is calculated dynamically: 2 members = ₹300, 3 members = ₹450, and 4 members = ₹600. This covers 24-hour venue access, meals, snacks, high-speed Wi-Fi, mentorship, official certificates, and physical merchandise.',
+    'The registration fee is strictly ₹150 per participant. It is calculated dynamically: 2 members = ₹300, 3 members = ₹450, and 4 members = ₹600. This covers 24-hour venue access, meals, snacks, high-speed Wi-Fi, mentorship, official certificates, and physical merchandise. The fee is inclusive of all applicable taxes, is paid once by the team leader for the whole team, and is non-refundable (see the Hackathon Terms).',
   ],
   [
     'Is the hackathon online or offline?',
@@ -322,6 +323,9 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
   const [myRegistration, setMyRegistration] = useState<RegistrationSummary | null>(null);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [termsChecked, setTermsChecked] = useState<boolean>(false);
+  const [nonRefundableChecked, setNonRefundableChecked] = useState<boolean>(false);
+  // The team leader is the signed-in account: its e-mail is used (server-enforced).
+  const [accountEmail, setAccountEmail] = useState<string>('');
   const [savedNotice, setSavedNotice] = useState<string>('');
   const payLock = useRef(false);
 
@@ -385,6 +389,14 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
   const refreshMyRegistration = async () => {
     const authed = await isSignedIn().catch(() => false);
     setSignedIn(authed);
+    if (authed) {
+      const user = await getCurrentUser().catch(() => null);
+      const email = user?.email?.toLowerCase() ?? '';
+      setAccountEmail(email);
+      if (email) updateReg('email', email);
+    } else {
+      setAccountEmail('');
+    }
     if (!authed) {
       setMyRegistration(null);
       return null;
@@ -562,7 +574,7 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
           challengeDomain: reg.track as 'Agriculture' | 'Medical' | 'Finance',
           challengeName: reg.problem,
           leaderName: reg.name.trim(),
-          leaderEmail: reg.email.trim(),
+          leaderEmail: (accountEmail || reg.email).trim(), // replaced by the account e-mail on the server
           leaderPhone: reg.phone.trim(),
           leaderCollege: reg.college.trim(),
           leaderDepartment: reg.department.trim(),
@@ -591,8 +603,8 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
         );
         return;
       }
-      if (!termsChecked) {
-        setFormError('Please accept the payment and refund terms to continue.');
+      if (!termsChecked || !nonRefundableChecked) {
+        setFormError('Please accept the Hackathon Terms and confirm you understand the fee is non-refundable.');
         return;
       }
       if (!summary.termsAccepted) {
@@ -1354,11 +1366,18 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                             Email address *
                             <input
                               type="email"
-                              value={reg.email}
+                              value={accountEmail || reg.email}
                               onChange={(e) => updateReg('email', e.target.value)}
                               placeholder="leader@college.edu"
+                              readOnly={Boolean(accountEmail)}
+                              aria-describedby="leader-email-note"
                               required
                             />
+                            {accountEmail && (
+                              <small id="leader-email-note" style={{ display: 'block', fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+                                The team leader is the signed-in account; this e-mail receives all event updates.
+                              </small>
+                            )}
                           </label>
                           <label>
                             Phone number *
@@ -1612,19 +1631,32 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                           )}
 
                           {checkoutAvailable && checkoutConfig?.refundPolicyUrl ? (
-                            <label className="tk-pay-terms" style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', marginTop: '12px', fontSize: '12.5px', color: '#1f2937', cursor: 'pointer' }}>
-                              <input
-                                type="checkbox"
-                                checked={termsChecked}
-                                onChange={(e) => setTermsChecked(e.target.checked)}
-                                style={{ marginTop: '3px', width: '16px', height: '16px' }}
-                              />
-                              <span>
-                                I am paying for my whole team and accept the{' '}
-                                <a href={checkoutConfig.refundPolicyUrl} target="_blank" rel="noopener noreferrer">payment &amp; refund policy</a>
-                                {checkoutConfig.termsVersion ? ` (version ${checkoutConfig.termsVersion})` : ''}.
-                              </span>
-                            </label>
+                            <div style={{ marginTop: '12px', display: 'grid', gap: '8px' }}>
+                              <label className="tk-pay-terms" style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', fontSize: '12.5px', color: '#1f2937', cursor: 'pointer' }}>
+                                <input
+                                  type="checkbox"
+                                  checked={termsChecked}
+                                  onChange={(e) => setTermsChecked(e.target.checked)}
+                                  style={{ marginTop: '3px', width: '16px', height: '16px' }}
+                                />
+                                <span>
+                                  I have read and accept the{' '}
+                                  <a href="#hackathon-terms" target="_blank" rel="noopener noreferrer">Hackathon Terms &amp; Refund Policy</a>
+                                  {checkoutConfig.termsVersion ? ` (version ${checkoutConfig.termsVersion})` : ''}, and my teammates agreed to share their details for this event.
+                                </span>
+                              </label>
+                              <label className="tk-pay-nonrefundable" style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', fontSize: '12.5px', color: '#1f2937', cursor: 'pointer' }}>
+                                <input
+                                  type="checkbox"
+                                  checked={nonRefundableChecked}
+                                  onChange={(e) => setNonRefundableChecked(e.target.checked)}
+                                  style={{ marginTop: '3px', width: '16px', height: '16px' }}
+                                />
+                                <span>
+                                  I understand that I am paying <b>₹{totalFee}</b> for my whole team and that the fee is <b>non-refundable</b>.
+                                </span>
+                              </label>
+                            </div>
                           ) : (
                             <div className="tk-pay-notice" role="status" style={{ marginTop: '12px', background: '#F3F4F6', border: '1px solid #E5E7EB', color: '#374151', padding: '10px 14px', borderRadius: '10px', fontSize: '12.5px' }}>
                               Payment is not available yet. You can save your team&apos;s details now; your place is <b>not confirmed</b> until payment is available and verified.
@@ -1709,7 +1741,7 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                   ) : (
                     <button
                       className="pill-button dark"
-                      disabled={isProcessing || (checkoutAvailable && !termsChecked)}
+                      disabled={isProcessing || (checkoutAvailable && (!termsChecked || !nonRefundableChecked))}
                       aria-busy={isProcessing}
                       onClick={handleCompleteRegistration}
                     >

@@ -14,6 +14,7 @@ import { TeklozyPreloader } from './components/ui/TeklozyPreloader';
 import { HackathonFloatingNotification } from './components/ui/HackathonFloatingNotification';
 import { HackathonPaymentStatusPage } from './components/events/HackathonPaymentStatusPage';
 import { HackathonPaymentsAdmin } from './components/events/HackathonPaymentsAdmin';
+import { HackathonTermsPage } from './components/events/HackathonTermsPage';
 import { takeReturnAfterLogin } from './lib/returnTo';
 import { useTeklozyJourney } from './hooks/useTeklozyJourney';
 import { legalViewFromHash, type LegalView } from './legal/routes';
@@ -42,11 +43,12 @@ export default function App() {
   const [legalView, setLegalView] = useState<LegalView | null>(() =>
     typeof window !== 'undefined' ? legalViewFromHash(window.location.hash) : null,
   );
-  const [currentView, setCurrentView] = useState<'home' | 'login' | 'team' | 'events' | 'clubs' | 'opportunities' | 'community' | 'legal' | 'hackathon-payment' | 'hackathon-admin-payments'>(() => {
+  const [currentView, setCurrentView] = useState<'home' | 'login' | 'team' | 'events' | 'clubs' | 'opportunities' | 'community' | 'legal' | 'hackathon-payment' | 'hackathon-admin-payments' | 'hackathon-terms'>(() => {
     if (typeof window !== 'undefined') {
       if (legalViewFromHash(window.location.hash)) return 'legal';
       const path = window.location.pathname;
       const hash = window.location.hash;
+      if (hash === '#hackathon-terms') return 'hackathon-terms';
       if (hash.startsWith('#hackathon-payment')) return 'hackathon-payment';
       if (hash === '#hackathon-admin-payments') return 'hackathon-admin-payments';
       if (path === '/login' || hash === '#login' || hash === '#signup') return 'login';
@@ -79,6 +81,9 @@ export default function App() {
       if (legal) {
         setLegalView(legal);
         setCurrentView('legal');
+        window.scrollTo({ top: 0 });
+      } else if (hash === '#hackathon-terms') {
+        setCurrentView('hackathon-terms');
         window.scrollTo({ top: 0 });
       } else if (hash.startsWith('#hackathon-payment')) {
         setCurrentView('hackathon-payment');
@@ -216,6 +221,10 @@ export default function App() {
         onOpenLogin={navigateToLogin}
       />
     );
+  }
+
+  if (currentView === 'hackathon-terms') {
+    return <HackathonTermsPage onBackToHackathon={() => navigateToEvents('detail')} />;
   }
 
   if (currentView === 'hackathon-admin-payments') {
