@@ -30,6 +30,24 @@ export function isPasswordRecoveryLink(): boolean {
 }
 
 /**
+ * Errors returned to the redirect URL by Supabase Auth / the identity provider,
+ * e.g. the user pressed "Cancel" on Google's consent screen (error=access_denied)
+ * or an e-mail link expired (error_code=otp_expired). Read once at start-up.
+ */
+export function getAuthCallbackError(): string | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(INITIAL_HASH.replace(/^#/, '') + '&' + window.location.search.replace(/^\?/, ''));
+  const code = params.get('error_code') || params.get('error');
+  if (!code) return null;
+  if (code === 'access_denied' && !params.get('error_code')) return 'Sign-in was cancelled. You can try again or use e-mail and password.';
+  if (code === 'otp_expired') return 'That e-mail link has expired or was already used. Request a new one below.';
+  const description = (params.get('error_description') || '').replace(/\+/g, ' ').slice(0, 200);
+  return description ? `Sign-in failed: ${description}` : 'Sign-in failed. Please try again.';
+}
+
+const authRedirectUrl = () => (typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined);
+
+/**
  * "Remember me" storage: the session lives in localStorage when remembered and
  * in sessionStorage otherwise. supabase-js reads/writes through this adapter.
  */
@@ -137,17 +155,51 @@ export async function updatePassword(newPassword: string) {
 
 export async function requestPasswordReset(email: string) {
   const client = requireSupabase();
-  const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined;
-  const { error } = await client.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo });
+  const { error } = await client.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: authRedirectUrl() });
   if (error) throw new Error(error.message);
   return {};
 }
 
-export function signInWithOAuth(provider: 'google' | 'github') {
+/**
+ * Student self-registration. The account always starts as a `student`: the
+ * database ignores any role in sign-up metadata (migration 202611300003).
+ * When e-mail confirmation is on (recommended), no session is returned and the
+ * user must open the verification link first.
+ */
+export async function signUpStudent(input: { fullName: string; email: string; password: string }): Promise<{ needsVerification: boolean }> {
   const client = requireSupabase();
-  const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined;
+  const fullName = input.fullName.trim().slice(0, 120);
+  if (fullName.length < 2) throw new Error('Enter your full name.');
+  if (input.password.length < 8) throw new Error('Use a password of at least 8 characters.');
   window.localStorage.setItem(PERSIST_PREF_KEY, 'local');
-  void client.auth.signInWithOAuth({ provider, options: { redirectTo } });
+  const { data, error } = await client.auth.signUp({
+    email: input.email.trim().toLowerCase(),
+    password: input.password,
+    options: { emailRedirectTo: authRedirectUrl(), data: { full_name: fullName } },
+  });
+  if (error) throw new Error(error.message);
+  // With confirmation on, an existing address returns a user without
+  // identities and no session (Supabase hides whether it exists); either way
+  // the right next step is "check your e-mail".
+  return { needsVerification: !data.session };
+}
+
+export async function resendVerificationEmail(email: string) {
+  const client = requireSupabase();
+  const { error } = await client.auth.resend({ type: 'signup', email: email.trim().toLowerCase(), options: { emailRedirectTo: authRedirectUrl() } });
+  if (error) throw new Error(error.message);
+}
+
+/** Starts Google/GitHub sign-in. Resolves just before the browser leaves for the provider. */
+export async function signInWithOAuth(provider: 'google' | 'github'): Promise<void> {
+  const client = requireSupabase();
+  window.localStorage.setItem(PERSIST_PREF_KEY, 'local');
+  const { error } = await client.auth.signInWithOAuth({ provider, options: { redirectTo: authRedirectUrl() } });
+  if (error) {
+    throw new Error(/provider is not enabled|Unsupported provider/i.test(error.message)
+      ? `${provider === 'google' ? 'Google' : 'GitHub'} sign-in is not enabled yet. Please use e-mail and password.`
+      : error.message);
+  }
 }
 
 /**

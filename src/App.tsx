@@ -14,7 +14,7 @@ import { TeklozyPreloader } from './components/ui/TeklozyPreloader';
 import { HackathonFloatingNotification } from './components/ui/HackathonFloatingNotification';
 import { HackathonPaymentStatusPage } from './components/events/HackathonPaymentStatusPage';
 import { HackathonPaymentsAdmin } from './components/events/HackathonPaymentsAdmin';
-import { takeReturnAfterLogin } from './lib/hackathonPayments';
+import { takeReturnAfterLogin } from './lib/returnTo';
 import { useTeklozyJourney } from './hooks/useTeklozyJourney';
 import { legalViewFromHash, type LegalView } from './legal/routes';
 

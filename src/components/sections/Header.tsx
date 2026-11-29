@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Menu, X } from 'lucide-react';
 import logoPng from '../../assets/images/erasebg-teklozy.webp';
+import { getCurrentUser, onAuthChange, signOut } from '../../lib/supabase';
 
 interface HeaderProps {
   onScrollToLevel: (levelId: number) => void;
@@ -59,6 +60,26 @@ export const Header: React.FC<HeaderProps> = ({
       document.removeEventListener('pointerdown', onPointer);
     };
   }, [mobileMenuOpen]);
+
+  // Signed-in state comes from the single Supabase session owner.
+  const [signedIn, setSignedIn] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  useEffect(() => {
+    let active = true;
+    getCurrentUser().then((u) => active && setSignedIn(Boolean(u))).catch(() => active && setSignedIn(false));
+    const unsubscribe = onAuthChange((session) => { if (active) setSignedIn(Boolean(session)); });
+    return () => { active = false; unsubscribe(); };
+  }, []);
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOut();
+    } finally {
+      setSigningOut(false);
+      setSignedIn(false);
+    }
+  };
 
   const skipToContent = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -156,10 +177,11 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="flex items-center gap-2 sm:gap-3">
             <button
               type="button"
-              onClick={onOpenLogin}
+              onClick={signedIn ? () => { void handleSignOut(); } : onOpenLogin}
+              disabled={signingOut}
               className={`hidden min-h-[40px] cursor-pointer rounded-full px-3.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-900/5 hover:text-[#10233F] lg:inline-block ${focusRing}`}
             >
-              Log in
+              {signedIn ? (signingOut ? 'Signing out…' : 'Sign out') : 'Log in'}
             </button>
             <button
               type="button"
@@ -202,12 +224,13 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    onOpenLogin();
+                    if (signedIn) void handleSignOut();
+                    else onOpenLogin();
                     close();
                   }}
                   className={`min-h-[44px] w-full cursor-pointer rounded-xl border border-slate-900/10 bg-white text-center font-semibold text-[#10233F] transition-colors hover:bg-slate-50 ${focusRing}`}
                 >
-                  Log in
+                  {signedIn ? 'Sign out' : 'Log in'}
                 </button>
                 <button
                   type="button"

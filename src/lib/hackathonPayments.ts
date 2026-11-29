@@ -287,25 +287,5 @@ export async function openHostedCheckout(paymentSessionId: string, mode: 'sandbo
   await Cashfree({ mode }).checkout({ paymentSessionId, redirectTarget: '_self' });
 }
 
-// ---------------------------------------------------------------------------
-// Return-after-sign-in helper (stores only an allow-listed in-app route).
-// ---------------------------------------------------------------------------
-
-const RETURN_KEY = 'teklozy_return_after_login';
-const ALLOWED_RETURNS = ['#events/teklozy-hackathon-2026', '#hackathon-payment'];
-
-export function rememberReturnAfterLogin(hash: string) {
-  try {
-    if (ALLOWED_RETURNS.some((h) => hash.startsWith(h))) window.sessionStorage.setItem(RETURN_KEY, hash);
-  } catch { /* storage unavailable: user simply lands on the home page */ }
-}
-
-export function takeReturnAfterLogin(): string | null {
-  try {
-    const value = window.sessionStorage.getItem(RETURN_KEY);
-    window.sessionStorage.removeItem(RETURN_KEY);
-    return value && ALLOWED_RETURNS.some((h) => value.startsWith(h)) ? value : null;
-  } catch {
-    return null;
-  }
-}
+// Return-after-sign-in lives in ./returnTo (shared with clubs and privacy pages).
+export { rememberReturnAfterLogin, takeReturnAfterLogin } from './returnTo';

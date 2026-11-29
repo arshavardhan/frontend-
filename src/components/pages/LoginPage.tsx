@@ -16,7 +16,10 @@ import {
 import confetti from 'canvas-confetti';
 import logoPng from '../../assets/images/erasebg-teklozy.webp';
 import loginSideImg from '../../assets/images/loginsideimg2.webp';
-import { completeOAuthCallback, getUserRole, isPasswordRecoveryLink, requestPasswordReset, signIn, signInWithOAuth, signOut, updatePassword } from '../../lib/supabase';
+import {
+  completeOAuthCallback, getAuthCallbackError, getUserRole, isPasswordRecoveryLink, requestPasswordReset,
+  resendVerificationEmail, signIn, signInWithOAuth, signOut, signUpStudent, updatePassword,
+} from '../../lib/supabase';
 
 export type UserRole = 'student' | 'teacher' | 'management';
 
@@ -45,16 +48,25 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [authError, setAuthError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [isRecoveryMode, setIsRecoveryMode] = useState(false);
+  // 'login' (existing accounts, any role) or 'signup' (new student accounts only).
+  const [mode, setMode] = useState<'login' | 'signup'>(() =>
+    typeof window !== 'undefined' && window.location.hash === '#signup' ? 'signup' : 'login');
+  const [fullName, setFullName] = useState('');
+  const [verificationEmail, setVerificationEmail] = useState('');
+  const [oauthPending, setOauthPending] = useState<'google' | 'github' | null>(null);
 
 
   // Lock outer document body scroll so scrolling is contained inside the form
   useEffect(() => {
     const recoveryLink = isPasswordRecoveryLink();
     setIsRecoveryMode(recoveryLink);
+    const callbackError = getAuthCallbackError();
+    if (callbackError) setAuthError(callbackError);
     completeOAuthCallback().then((completed) => {
       if (completed && !recoveryLink) {
-        setSuccessMessage('You have signed in with your connected identity provider.');
+        setSuccessMessage('You are signed in. Taking you back…');
         setIsSuccess(true);
+        window.setTimeout(onNavigateHome, 900);
       }
     }).catch((error) => {
       setAuthError(error instanceof Error ? error.message : 'Could not complete social sign-in.');
@@ -86,6 +98,19 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     setAuthError('');
     setSuccessMessage('');
     try {
+      if (mode === 'signup' && !isRecoveryMode) {
+        const { needsVerification } = await signUpStudent({ fullName, email, password });
+        if (needsVerification) {
+          setVerificationEmail(email.trim().toLowerCase());
+          setSuccessMessage(`We sent a verification link to ${email.trim().toLowerCase()}. Open it to verify your email, then sign in. If you already have an account, use Log in instead.`);
+          setIsSuccess(true);
+          return;
+        }
+        setSuccessMessage('Your student account is ready.');
+        setIsSuccess(true);
+        window.setTimeout(onNavigateHome, 1200);
+        return;
+      }
       if (isRecoveryMode) {
         await updatePassword(password);
         setIsRecoveryMode(false);
@@ -108,7 +133,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       } catch { /* Optional success animation. */ }
       window.setTimeout(onNavigateHome, 1600);
     } catch (error) {
-      setAuthError(error instanceof Error ? error.message : 'Authentication failed. Please try again.');
+      const message = error instanceof Error ? error.message : 'Authentication failed. Please try again.';
+      if (/email not confirmed/i.test(message)) {
+        setVerificationEmail(email.trim().toLowerCase());
+        setAuthError('Verify your email first: open the link we sent you. You can resend it below.');
+      } else {
+        setAuthError(message);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -127,6 +158,35 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       setIsSuccess(true);
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Could not request a password reset.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const startOAuth = async (provider: 'google' | 'github') => {
+    if (oauthPending) return;
+    setAuthError('');
+    setOauthPending(provider);
+    try {
+      await signInWithOAuth(provider);
+      // The browser is now leaving for the provider; keep the button disabled.
+    } catch (error) {
+      setOauthPending(null);
+      setAuthError(error instanceof Error ? error.message : 'Social sign-in is unavailable. Please use e-mail and password.');
+    }
+  };
+
+  const handleResendVerification = async () => {
+    const target = verificationEmail || email.trim().toLowerCase();
+    if (!target) { setAuthError('Enter your email address first.'); return; }
+    setIsLoading(true);
+    try {
+      await resendVerificationEmail(target);
+      setAuthError('');
+      setSuccessMessage(`If ${target} needs verifying, a new link is on its way. Check your inbox and spam folder.`);
+      setIsSuccess(true);
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Could not resend the verification e-mail.');
     } finally {
       setIsLoading(false);
     }
@@ -219,15 +279,25 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             {/* 2. Welcome Title */}
             <div className="text-center mb-2.5">
               <h1 className="font-display font-extrabold text-xl sm:text-2xl text-slate-900 tracking-tight leading-tight">
-                Welcome Back
+                {mode === 'signup' ? 'Create your student account' : 'Welcome Back'}
               </h1>
               <p className="text-xs text-slate-500 mt-0.5">
-                Enter your email and password to access your account.
+                {mode === 'signup'
+                  ? 'Sign up with your e-mail, or continue with Google.'
+                  : 'Enter your email and password to access your account.'}
               </p>
+              {!isRecoveryMode && (
+                <div className="mt-2 inline-flex rounded-full border border-slate-200 bg-slate-50 p-0.5 text-xs font-bold" role="tablist" aria-label="Log in or sign up">
+                  <button type="button" role="tab" aria-selected={mode === 'login'} onClick={() => { setMode('login'); setAuthError(''); }}
+                    className={`px-3 py-1 rounded-full ${mode === 'login' ? 'bg-white text-[#0088E0] shadow-xs' : 'text-slate-600'}`}>Log in</button>
+                  <button type="button" role="tab" aria-selected={mode === 'signup'} onClick={() => { setMode('signup'); setRole('student'); setAuthError(''); }}
+                    className={`px-3 py-1 rounded-full ${mode === 'signup' ? 'bg-white text-[#0088E0] shadow-xs' : 'text-slate-600'}`}>Sign up (students)</button>
+                </div>
+              )}
             </div>
 
-            {/* 3. 3-Way Role Selector: Student / Mentor / Management */}
-            <div className="mb-2.5">
+            {/* 3. 3-Way Role Selector: Student / Mentor / Management (log in only; new accounts are students) */}
+            <div className={`mb-2.5 ${mode === 'signup' ? 'hidden' : ''}`}>
               <div className="grid grid-cols-3 gap-1 p-1 bg-slate-50 rounded-xl border border-slate-200">
                 <button
                   type="button"
@@ -279,12 +349,35 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   {successMessage.startsWith('If an account') || successMessage.includes('verify your email') ? 'Check your email' : isRecoveryMode || successMessage.includes('password has been updated') ? 'Password updated' : 'Login successful'}
                 </h3>
                 <p className="text-xs text-slate-600">{successMessage || `Welcome to ${roleDetails.title}.`}</p>
+                {verificationEmail && (
+                  <button type="button" onClick={handleResendVerification} disabled={isLoading}
+                    className="text-xs font-bold text-[#0088E0] hover:underline disabled:opacity-60">Resend verification e-mail</button>
+                )}
+                {verificationEmail && (
+                  <button type="button" onClick={() => { setIsSuccess(false); setMode('login'); setSuccessMessage(''); }}
+                    className="text-xs font-semibold text-slate-600 hover:underline">Back to log in</button>
+                )}
               </div>
             ) : (
               <>
-                {authError && <div role="alert" className="mb-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{authError}</div>}
+                {authError && (
+                  <div role="alert" className="mb-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                    {authError}
+                    {verificationEmail && mode === 'login' && (
+                      <button type="button" onClick={handleResendVerification} disabled={isLoading} className="ml-1 font-bold underline">Resend link</button>
+                    )}
+                  </div>
+                )}
                 {/* 4. Credentials Form */}
                 <form onSubmit={handleSubmit} className="space-y-2">
+                  {mode === 'signup' && !isRecoveryMode && (
+                    <div>
+                      <label htmlFor="signupFullName" className="block text-xs font-semibold text-slate-700 mb-0.5">Full name <span className="text-red-600">*</span></label>
+                      <input id="signupFullName" type="text" required minLength={2} maxLength={120} autoComplete="name"
+                        value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Your full name"
+                        className="w-full px-3 py-1.5 sm:py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-[#0088E0] focus:ring-1 focus:ring-[#0088E0]/20" />
+                    </div>
+                  )}
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-0.5">
@@ -294,6 +387,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
                       <input
                         type="email"
+                        autoComplete="email"
+                        aria-label="Email"
                         required={!isRecoveryMode}
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
@@ -308,7 +403,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       <label className="text-xs font-semibold text-slate-700">
                         {isRecoveryMode ? 'New Password' : 'Password'}
                       </label>
-                      {(
+                      {mode === 'login' && !isRecoveryMode && (
                         <button
                           type="button"
                           onClick={handleForgotPassword}
@@ -322,6 +417,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
                       <input
                         type={showPassword ? 'text' : 'password'}
+                        autoComplete={mode === 'signup' || isRecoveryMode ? 'new-password' : 'current-password'}
+                        aria-label="Password"
                         required
                         minLength={8}
                         value={password}
@@ -340,7 +437,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     </div>
                   </div>
 
-                  {(
+                  {mode === 'login' && (
                     <div className="flex items-center py-0.5">
                       <input
                         type="checkbox"
@@ -364,7 +461,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     disabled={isLoading}
                     className="w-full py-2.5 px-4 rounded-xl bg-[#0088E0] hover:bg-[#0077CC] text-white font-bold text-xs sm:text-sm transition-all shadow-sm hover:scale-[1.01] active:scale-[0.99] cursor-pointer disabled:opacity-60"
                   >
-                    {isLoading ? 'Authenticating...' : 'Log In'}
+                    {isLoading ? 'Please wait…' : isRecoveryMode ? 'Update password' : mode === 'signup' ? 'Create account' : 'Log In'}
                   </button>
                 </form>
 
@@ -372,7 +469,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 <div className="relative my-2 flex items-center justify-center">
                   <div className="border-t border-slate-200 w-full" />
                   <span className="bg-white px-3 text-[10px] font-semibold text-slate-400 uppercase tracking-wider relative">
-                    Or login with
+                    {mode === 'signup' ? 'Or sign up with' : 'Or login with'}
                   </span>
                 </div>
 
@@ -380,7 +477,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => { try { signInWithOAuth('google'); } catch (error) { setAuthError(error instanceof Error ? error.message : 'Google sign-in is unavailable.'); } }}
+                    onClick={() => { void startOAuth('google'); }}
+                    disabled={oauthPending !== null}
+                    aria-busy={oauthPending === 'google'}
                     className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-all shadow-2xs cursor-pointer truncate"
                   >
                     <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24">
@@ -401,7 +500,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
                       />
                     </svg>
-                    <span>Google</span>
+                    <span>{oauthPending === 'google' ? 'Opening Google…' : 'Google'}</span>
                   </button>
 
                   {role === 'management' ? (
@@ -416,7 +515,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   ) : (
                     <button
                       type="button"
-                      onClick={() => { try { signInWithOAuth('github'); } catch (error) { setAuthError(error instanceof Error ? error.message : 'GitHub sign-in is unavailable.'); } }}
+                      onClick={() => { void startOAuth('github'); }}
+                      disabled={oauthPending !== null}
                       className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-all shadow-2xs cursor-pointer truncate"
                     >
                       <svg className="w-3.5 h-3.5 fill-slate-900 shrink-0" viewBox="0 0 24 24">

@@ -24,6 +24,7 @@ import { TeklozyClub, ClubApplication, ApplicantSkill, ApplicantProject, SkillPr
 import { getMyClubPlaces, submitClubApplication, type ClubPlaces } from '../../lib/clubsService';
 import { uploadResume, validateResumeFile } from '../../lib/storageService';
 import { getCurrentUser, isSupabaseConfigured } from '../../lib/supabase';
+import { rememberReturnAfterLogin } from '../../lib/returnTo';
 import * as privacy from '../../lib/privacyService';
 
 interface ClubApplicationMultiStepModalProps {
@@ -554,6 +555,7 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
                       type="button"
                       onClick={() => {
                         onClose();
+                        rememberReturnAfterLogin('#clubs');
                         window.location.hash = '#login';
                       }}
                       className="px-6 py-2.5 rounded-full bg-[#0088E0] hover:bg-[#0077CC] text-white font-bold text-sm shadow"
