@@ -126,6 +126,7 @@ export interface ClubApplication {
   resumeFileName?: string;
   resumeFileSize?: number;
   resumeStoragePath?: string;
+  /** @deprecated Browser-only resume copies are no longer created. */
   resumeBase64Url?: string;
 
   // STEP 7: Availability & Commitment
@@ -157,7 +158,8 @@ export interface ClubMembership {
   studentName: string;
   studentEmail: string;
   college: string;
-  role: string;
+  role: string; // display title only, e.g. "Core Member"
+  communityRole?: 'owner' | 'moderator' | 'member';
   joinedAt: string;
   status: 'Active' | 'Alumni' | 'Inactive';
 }
@@ -167,7 +169,8 @@ export interface StudentSegregationFilters {
   primaryInterest?: string;
   secondaryInterest?: string;
   skillName?: string;
-  proficiency?: SkillProficiency;
+  /** 'all' is the admin filter's "any level" sentinel. */
+  proficiency?: SkillProficiency | 'all';
   currentYear?: string;
   experienceLevel?: string;
   status?: ClubApplicationStatus;

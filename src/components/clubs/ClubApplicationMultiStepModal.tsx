@@ -21,8 +21,10 @@ import {
   Send,
 } from 'lucide-react';
 import { TeklozyClub, ClubApplication, ApplicantSkill, ApplicantProject, SkillProficiency } from '../../types/clubs';
-import { submitClubApplication } from '../../lib/clubsService';
+import { getMyClubPlaces, submitClubApplication, type ClubPlaces } from '../../lib/clubsService';
 import { uploadResume, validateResumeFile } from '../../lib/storageService';
+import { getCurrentUser, isSupabaseConfigured } from '../../lib/supabase';
+import * as privacy from '../../lib/privacyService';
 
 interface ClubApplicationMultiStepModalProps {
   club: TeklozyClub;
@@ -56,6 +58,30 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
   // STEP 1: Personal Information
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  // Applications are owned by the signed-in account; the e-mail on file is the account e-mail.
+  const [authState, setAuthState] = useState<'checking' | 'signed-in' | 'signed-out'>('checking');
+  // Club places (server-enforced; shown here so students know before filling the form).
+  const [places, setPlaces] = useState<ClubPlaces | null>(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    setAuthState('checking');
+    getCurrentUser()
+      .then((user) => {
+        if (cancelled) return;
+        if (user?.email) {
+          setEmail(user.email);
+          setAuthState('signed-in');
+          getMyClubPlaces().then((p) => !cancelled && setPlaces(p)).catch(() => undefined);
+        } else {
+          setAuthState('signed-out');
+        }
+      })
+      .catch(() => !cancelled && setAuthState('signed-out'));
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
   const [phone, setPhone] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [college, setCollege] = useState('');
@@ -122,7 +148,7 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [resumeFileName, setResumeFileName] = useState<string>('');
   const [resumeFileSize, setResumeFileSize] = useState<number>(0);
-  const [resumeBase64Url, setResumeBase64Url] = useState<string>('');
+  const [resumeStoragePath, setResumeStoragePath] = useState<string>('');
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [isUploadingFile, setIsUploadingFile] = useState<boolean>(false);
 
@@ -134,8 +160,15 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
   const [willingnessCollaboration, setWillingnessCollaboration] = useState(true);
   const [availabilityNotes, setAvailabilityNotes] = useState('');
 
-  // STEP 8: Consent
+  // STEP 8: Consent. Terms acceptance, the required purpose consent and the
+  // optional purposes are separate and never pre-selected.
   const [consentGiven, setConsentGiven] = useState(false);
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [readPrivacy, setReadPrivacy] = useState(false);
+  const [applicationConsent, setApplicationConsent] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
+  // STEP 6: optional résumé consent, recorded before any upload.
+  const [resumeConsent, setResumeConsent] = useState(false);
 
   if (!isOpen) return null;
 
@@ -143,8 +176,8 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
   const validateStep = (step: number): boolean => {
     setErrorMessage('');
     if (step === 1) {
-      if (!fullName.trim() || !email.trim() || !phone.trim() || !college.trim()) {
-        setErrorMessage('Please complete all required personal details (Name, Email, Phone, College).');
+      if (!fullName.trim() || !email.trim() || !phone.trim() || !college.trim() || !dateOfBirth) {
+        setErrorMessage('Please complete all required personal details (Name, Email, Phone, Date of birth, College).');
         return false;
       }
     } else if (step === 2) {
@@ -166,12 +199,8 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
         setErrorMessage('Please add at least one technical or design skill (Beginners are welcome!).');
         return false;
       }
-    } else if (step === 6) {
-      if (!resumeFile && !resumeFileName) {
-        setErrorMessage('Please upload your resume in PDF format (Max 5MB).');
-        return false;
-      }
     }
+    // Step 6 (résumé) is optional.
     return true;
   };
 
@@ -246,17 +275,23 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
       return;
     }
 
+    if (!resumeConsent) {
+      setErrorMessage('Tick the résumé consent box first, or skip this optional step.');
+      return;
+    }
+
     setErrorMessage('');
     setIsUploadingFile(true);
     setUploadProgress(20);
 
     try {
+      if (isSupabaseConfigured) await privacy.setConsent('resume_processing', true, 'resume_upload');
       const tempId = `temp-${Date.now()}`;
       const uploadResult = await uploadResume(file, tempId, (p) => setUploadProgress(p));
       setResumeFile(file);
       setResumeFileName(uploadResult.fileName);
       setResumeFileSize(uploadResult.fileSize);
-      setResumeBase64Url(uploadResult.base64Data || '');
+      setResumeStoragePath(uploadResult.storagePath);
     } catch (err: any) {
       setErrorMessage(err.message || 'File upload failed.');
     } finally {
@@ -268,15 +303,15 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
     setResumeFile(null);
     setResumeFileName('');
     setResumeFileSize(0);
-    setResumeBase64Url('');
+    setResumeStoragePath('');
     setUploadProgress(0);
   };
 
   // Submit Handler
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!consentGiven) {
-      setErrorMessage('Please confirm the consent declaration before submitting.');
+    if (!acceptTerms || !readPrivacy || !applicationConsent || !consentGiven) {
+      setErrorMessage('Please accept the Terms, confirm you have read the Privacy Policy, consent to application processing and confirm the declaration.');
       return;
     }
 
@@ -284,6 +319,17 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
     setErrorMessage('');
 
     try {
+      if (isSupabaseConfigured) {
+        // Recorded server-side with the policy version and a timestamp.
+        const eligibility = await privacy.getEligibility();
+        if (!eligibility.declared) await privacy.declareBirthDate(dateOfBirth);
+        await privacy.acceptPolicies(['terms', 'privacy'], 'application');
+        await privacy.setConsent('club_application', true, 'application');
+        // Optional; refused server-side for under-18s, which must not block the application.
+        if (marketingOptIn) await privacy.setConsent('marketing_updates', true, 'application').catch(() => undefined);
+        const after = await privacy.getEligibility();
+        if (after.denial) throw new Error(privacy.toPrivacyError({ message: after.denial }).message);
+      }
       const app = await submitClubApplication({
         clubId: club.id,
         clubName: club.name,
@@ -314,9 +360,9 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
         hackathonExperience,
         communityExperience: communityExperience.trim() || undefined,
         leadershipExperience: leadershipExperience.trim() || undefined,
-        resumeFileName,
-        resumeFileSize,
-        resumeBase64Url,
+        resumeFileName: resumeStoragePath ? resumeFileName : '',
+        resumeFileSize: resumeStoragePath ? resumeFileSize : 0,
+        resumeStoragePath: resumeStoragePath || undefined,
         hoursPerWeek,
         preferredDays,
         workModePreference,
@@ -329,7 +375,7 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
       setSubmittedApp(app);
       onSuccess(app);
     } catch (err: any) {
-      setErrorMessage(err.message || 'Application submission failed. Please try again.');
+      setErrorMessage(privacy.toPrivacyError(err).message || 'Application submission failed. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -491,9 +537,54 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
                 </button>
               </div>
             </div>
+          ) : authState !== 'signed-in' ? (
+            <div className="text-center py-10 space-y-4" role="status">
+              {authState === 'checking' ? (
+                <p className="text-sm text-slate-500">Checking your sign-in…</p>
+              ) : (
+                <>
+                  <h3 className="text-xl font-black text-slate-900">Sign in to apply</h3>
+                  <p className="text-sm text-slate-600 max-w-md mx-auto">
+                    {isSupabaseConfigured
+                      ? 'Club applications are linked to your Teklozy account so reviewers can verify them and you can track your status.'
+                      : 'Applications are unavailable because the site is not connected to its backend. Please try again later.'}
+                  </p>
+                  {isSupabaseConfigured && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        window.location.hash = '#login';
+                      }}
+                      className="px-6 py-2.5 rounded-full bg-[#0088E0] hover:bg-[#0077CC] text-white font-bold text-sm shadow"
+                    >
+                      Sign in or create an account
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
           ) : (
+            places && places.used >= places.limit && !places.places.some((p) => p.club_id === club.id) ? (
+              <div className="text-center py-10 space-y-3" role="alert">
+                <h3 className="text-xl font-black text-slate-900">You are using {places.used} of {places.limit} club places</h3>
+                <p className="text-sm text-slate-600 max-w-md mx-auto">
+                  You can be in at most {places.limit} clubs at a time — active memberships plus pending applications.
+                  To apply to {club.name}, first withdraw a pending application or leave a club from your clubs dashboard.
+                </p>
+                <ul className="text-sm text-slate-700">
+                  {places.places.map((p) => <li key={p.club_id}>{p.club_name} — {p.kind === 'membership' ? 'member' : `application ${p.status.toLowerCase()}`}</li>)}
+                </ul>
+                <button type="button" onClick={onClose} className="px-6 py-2.5 rounded-full bg-[#0088E0] text-white font-bold text-sm">Go to my clubs</button>
+              </div>
+            ) : (
             /* Multi-Step Form */
             <form onSubmit={handleSubmit} className="space-y-6">
+              {places && (
+                <p className="text-xs text-slate-500" role="status">
+                  {places.used} of {places.limit} club places used{places.places.some((p) => p.club_id === club.id) ? ' (this club already holds one of them)' : ' — this application will use one'}.
+                </p>
+              )}
               {errorMessage && (
                 <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm flex items-start gap-2.5">
                   <AlertCircle size={18} className="shrink-0 mt-0.5" />
@@ -534,10 +625,13 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
                         type="email"
                         required
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="priyanshu@college.edu"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#0088E0]"
+                        readOnly
+                        aria-describedby="application-email-note"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 focus:outline-none"
                       />
+                      <p id="application-email-note" className="mt-1 text-[10px] text-slate-400">
+                        Uses your signed-in account e-mail.
+                      </p>
                     </div>
 
                     <div>
@@ -556,14 +650,18 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
 
                     <div>
                       <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                        Date of Birth (Optional)
+                        Date of Birth *
                       </label>
                       <input
                         type="date"
+                        required
+                        max={new Date().toISOString().slice(0, 10)}
+                        aria-describedby="dob-purpose"
                         value={dateOfBirth}
                         onChange={(e) => setDateOfBirth(e.target.value)}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#0088E0]"
                       />
+                      <p id="dob-purpose" className="mt-1 text-[11px] text-slate-500">Used only to apply Teklozy's age policy. Confirmed once.</p>
                     </div>
 
                     <div className="sm:col-span-2">
@@ -1060,16 +1158,34 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
                   <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
                     <FileText size={18} className="text-[#0088E0]" />
                     <h3 className="text-base font-bold text-slate-900">
-                      Step 6 — Resume Upload (PDF)
+                      Step 6 — Résumé (optional)
                     </h3>
                   </div>
 
                   <div className="p-3 bg-sky-50 rounded-xl border border-sky-100 text-xs text-sky-900 flex items-start gap-2">
                     <ShieldCheck size={16} className="text-[#0088E0] shrink-0 mt-0.5" />
                     <span>
-                      Private Storage Guarantee: Your resume is kept private and accessible strictly by authorized club admission reviewers. Public access is prevented via Supabase Storage Row Level Security.
+                      <strong>Optional.</strong> If you upload a résumé, it is stored privately and only you and the reviewers of this application can open it;
+                      each reviewer access is logged. It is deleted after the application decision according to our retention schedule, or when you delete
+                      your account. You can apply without one. <a href="#privacy" target="_blank" rel="noopener" className="underline">Privacy Policy</a>
                     </span>
                   </div>
+                  <label className="flex items-start gap-3 cursor-pointer select-none text-xs text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={resumeConsent}
+                      onChange={async (e) => {
+                        const next = e.target.checked;
+                        setResumeConsent(next);
+                        if (!next) {
+                          handleRemoveResume();
+                          if (isSupabaseConfigured) await privacy.setConsent('resume_processing', false, 'resume_upload').catch(() => undefined);
+                        }
+                      }}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0088E0]"
+                    />
+                    <span>I consent to Teklozy storing my résumé so reviewers of this application can read it. (Optional — you can withdraw in the Privacy Center.)</span>
+                  </label>
 
                   {/* Upload Box */}
                   <div className="p-6 rounded-2xl border-2 border-dashed border-sky-200 bg-sky-50/40 text-center space-y-3">
@@ -1286,7 +1402,33 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
                     </div>
 
                     {/* Consent */}
-                    <div className="pt-2">
+                    <div className="pt-2 space-y-3">
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 leading-relaxed">
+                        <p className="font-bold text-slate-800">Before you submit — how your application is used</p>
+                        <ul className="mt-1 list-disc pl-4 space-y-0.5">
+                          <li>Reviewers of this club and Teklozy staff read your application to decide on membership and manage the club.</li>
+                          <li>Other members never see your e-mail, phone or answers. In the community you appear only by the username you choose.</li>
+                          <li>Applications that are not accepted are deleted after a set period. You can see, correct, download or delete your data in the Privacy Center.</li>
+                          <li>We do not sell your data or use it to train AI models.</li>
+                        </ul>
+                        <p className="mt-1">Full details: <a href="#privacy" target="_blank" rel="noopener" className="text-[#0088E0] underline">Privacy Policy</a> · <a href="#terms" target="_blank" rel="noopener" className="text-[#0088E0] underline">Terms of Use</a></p>
+                      </div>
+                      <label className="flex items-start gap-3 cursor-pointer select-none">
+                        <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} className="mt-1 h-4 w-4 rounded border-slate-300 text-[#0088E0]" />
+                        <span className="text-xs text-slate-600 leading-relaxed">I accept the Terms of Use.</span>
+                      </label>
+                      <label className="flex items-start gap-3 cursor-pointer select-none">
+                        <input type="checkbox" checked={readPrivacy} onChange={(e) => setReadPrivacy(e.target.checked)} className="mt-1 h-4 w-4 rounded border-slate-300 text-[#0088E0]" />
+                        <span className="text-xs text-slate-600 leading-relaxed">I have read the Privacy Policy. (This records that you were informed; it is not consent.)</span>
+                      </label>
+                      <label className="flex items-start gap-3 cursor-pointer select-none">
+                        <input type="checkbox" checked={applicationConsent} onChange={(e) => setApplicationConsent(e.target.checked)} className="mt-1 h-4 w-4 rounded border-slate-300 text-[#0088E0]" />
+                        <span className="text-xs text-slate-600 leading-relaxed">I consent to Teklozy processing the details in this application for club admission and membership. (Required to apply.)</span>
+                      </label>
+                      <label className="flex items-start gap-3 cursor-pointer select-none">
+                        <input type="checkbox" checked={marketingOptIn} onChange={(e) => setMarketingOptIn(e.target.checked)} className="mt-1 h-4 w-4 rounded border-slate-300 text-[#0088E0]" />
+                        <span className="text-xs text-slate-600 leading-relaxed">Optional: e-mail me occasional updates about Teklozy events and programmes. Not needed to apply; you can stop at any time.</span>
+                      </label>
                       <label className="flex items-start gap-3 cursor-pointer select-none">
                         <input
                           type="checkbox"
@@ -1336,6 +1478,7 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
                 )}
               </div>
             </form>
+            )
           )}
         </div>
       </div>

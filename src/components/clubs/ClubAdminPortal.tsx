@@ -47,13 +47,14 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
 }) => {
   const [applications, setApplications] = useState<ClubApplication[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   // Segregation Filters
   const [selectedClubId, setSelectedClubId] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [yearFilter, setYearFilter] = useState<string>('all');
   const [skillFilter, setSkillFilter] = useState<string>('all');
-  const [proficiencyFilter, setProficiencyFilter] = useState<string>('all');
+  const [proficiencyFilter, setProficiencyFilter] = useState<SkillProficiency | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Active applicant drawer
@@ -62,6 +63,7 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
   const [reviewerName, setReviewerName] = useState('Admissions Committee');
   const [isUpdating, setIsUpdating] = useState(false);
   const [resumeDownloadUrl, setResumeDownloadUrl] = useState<string | null>(null);
+  const [resumeError, setResumeError] = useState('');
 
   // Tab: 'applicants' | 'memberships' | 'announcements'
   const [viewTab, setViewTab] = useState<'applicants' | 'announcements'>('applicants');
@@ -70,14 +72,18 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
   const [annClubId, setAnnClubId] = useState(clubs[0]?.id || 'dev-club');
   const [annTitle, setAnnTitle] = useState('');
   const [annContent, setAnnContent] = useState('');
+  const [annVisibility, setAnnVisibility] = useState<'members' | 'public'>('members');
+  // Same id for retries of one draft → the server stores it once.
+  const [annRequestId, setAnnRequestId] = useState(() => crypto.randomUUID());
 
   const loadData = async () => {
     setIsLoading(true);
     try {
       const data = await getAllClubApplications();
       setApplications(data);
-    } catch {
-      // fallback
+      setLoadError('');
+    } catch (err: any) {
+      setLoadError(err.message || 'Could not load applications.');
     } finally {
       setIsLoading(false);
     }
@@ -87,16 +93,24 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
     loadData();
   }, []);
 
-  // When active app changes, prepare secure resume view URL
+  // Résumé access is requested only on click so every view is a deliberate,
+  // logged access (authorize_resume_access).
   useEffect(() => {
-    if (activeApp) {
-      getSecureResumeViewUrl(activeApp.resumeStoragePath, activeApp.resumeBase64Url).then((url) => {
-        setResumeDownloadUrl(url);
-      });
-    } else {
-      setResumeDownloadUrl(null);
-    }
+    setResumeDownloadUrl(null);
+    setResumeError('');
   }, [activeApp]);
+
+  const openResume = async () => {
+    if (!activeApp) return;
+    setResumeError('');
+    try {
+      const url = await getSecureResumeViewUrl(activeApp.id);
+      setResumeDownloadUrl(url);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      setResumeError((err as Error).message);
+    }
+  };
 
   const handleStatusChange = async (
     appId: string,
@@ -138,9 +152,17 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
   const handlePublishAnnouncement = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!annTitle.trim() || !annContent.trim()) return;
-    await addClubAnnouncement(annClubId, annTitle.trim(), annContent.trim(), true);
+    try {
+      await addClubAnnouncement(annClubId, annTitle.trim(), annContent.trim(), true, annVisibility, annRequestId);
+    } catch (err: any) {
+      // Only report success after the server confirms persistence.
+      alert(err.message || 'Could not publish the announcement.');
+      return;
+    }
     setAnnTitle('');
     setAnnContent('');
+    setAnnVisibility('members');
+    setAnnRequestId(crypto.randomUUID());
     onRefreshClubs();
     alert('Club announcement published successfully.');
   };
@@ -151,7 +173,7 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
     status: statusFilter as any,
     currentYear: yearFilter,
     skillName: skillFilter,
-    proficiency: proficiencyFilter as any,
+    proficiency: proficiencyFilter,
     searchQuery,
   });
 
@@ -169,6 +191,12 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
 
   return (
     <div className="bg-slate-50 border border-slate-200 rounded-3xl p-6 sm:p-8 font-manrope space-y-6">
+      {loadError && (
+        <div role="alert" className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center justify-between gap-3">
+          <span>{loadError}</span>
+          <button type="button" onClick={loadData} className="font-bold underline">Retry</button>
+        </div>
+      )}
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div className="flex items-center gap-3">
@@ -264,6 +292,13 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
                 className="w-full p-2.5 rounded-xl border border-slate-200"
               />
             </div>
+            <label className="flex items-center gap-2 text-xs text-slate-600">
+              Visible to
+              <select value={annVisibility} onChange={(e) => setAnnVisibility(e.target.value as 'members' | 'public')} className="rounded-lg border border-slate-200 bg-white px-2 py-1">
+                <option value="members">club members only (community announcements feed)</option>
+                <option value="public">everyone (also shown on the public club page)</option>
+              </select>
+            </label>
             <div className="pt-2 flex justify-end gap-2">
               <button
                 type="button"
@@ -672,18 +707,24 @@ export const ClubAdminPortal: React.FC<ClubAdminPortalProps> = ({
                 </div>
               </div>
 
-              {resumeDownloadUrl ? (
-                <a
-                  href={resumeDownloadUrl}
-                  download={activeApp.resumeFileName || 'Resume.pdf'}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-4 py-2 bg-[#0088E0] hover:bg-[#0077CC] text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-xs"
-                >
-                  <Download size={13} /> View Resume
-                </a>
+              {activeApp.resumeStoragePath ? (
+                <div className="text-right">
+                  <button
+                    type="button"
+                    onClick={() => void openResume()}
+                    className="px-4 py-2 bg-[#0088E0] hover:bg-[#0077CC] text-white font-bold text-xs rounded-xl inline-flex items-center gap-1.5 shadow-xs"
+                  >
+                    <Download size={13} /> View Resume
+                  </button>
+                  {resumeDownloadUrl && (
+                    <a href={resumeDownloadUrl} target="_blank" rel="noopener noreferrer" className="block mt-1 text-[10px] text-[#0077CC] underline">
+                      Open again (link expires in 2 minutes · access logged)
+                    </a>
+                  )}
+                  {resumeError && <span role="alert" className="block mt-1 text-[10px] text-red-600">{resumeError}</span>}
+                </div>
               ) : (
-                <span className="text-xs text-slate-400 italic">Resume pending upload</span>
+                <span className="text-xs text-slate-400 italic">No résumé provided</span>
               )}
             </div>
 

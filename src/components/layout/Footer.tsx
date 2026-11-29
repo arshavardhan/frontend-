@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowUp, ArrowRight } from 'lucide-react';
 import logoPng from '../../assets/images/erasebg-teklozy.webp';
+import { FOOTER_LEGAL_LINKS } from '../../legal/routes';
 
 interface FooterProps {
   onBackToTop?: () => void;
@@ -198,7 +199,18 @@ export const Footer: React.FC<FooterProps> = ({
         </div>
 
         <div className="pt-4 sm:pt-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[13px] sm:text-[13px] font-medium text-slate-400">
-          <p>© {new Date().getFullYear()} {brandName}. All rights reserved.</p>
+          <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-left">
+            <p>© {new Date().getFullYear()} {brandName}. All rights reserved.</p>
+            <nav aria-label="Legal">
+              <ul className="flex flex-wrap justify-center sm:justify-start gap-x-3 gap-y-1">
+                {FOOTER_LEGAL_LINKS.map((link) => (
+                  <li key={link.href}>
+                    <a href={link.href} className="text-slate-300 hover:text-sky-300 underline-offset-2 hover:underline">{link.label}</a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </div>
           <button
             type="button"
             onClick={handleScrollTop}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { Header } from './components/sections/Header';
 import { HeroSection } from './components/sections/HeroSection';
 import { JourneySection } from './components/sections/JourneySection';
@@ -16,6 +16,12 @@ import { HackathonPaymentStatusPage } from './components/events/HackathonPayment
 import { HackathonPaymentsAdmin } from './components/events/HackathonPaymentsAdmin';
 import { takeReturnAfterLogin } from './lib/hackathonPayments';
 import { useTeklozyJourney } from './hooks/useTeklozyJourney';
+import { legalViewFromHash, type LegalView } from './legal/routes';
+
+// The community app is code-split so the landing page bundle stays small.
+const CommunityPage = lazy(() => import('./components/community/CommunityPage'));
+// Policy pages, Privacy Center and the grievance desk are code-split too.
+const LegalPage = lazy(() => import('./components/legal/LegalPage'));
 
 export default function App() {
   const [isLoading, setIsLoading] = useState(true);
@@ -26,8 +32,12 @@ export default function App() {
     }
     return 'discover';
   });
-  const [currentView, setCurrentView] = useState<'home' | 'login' | 'team' | 'events' | 'clubs' | 'opportunities' | 'hackathon-payment' | 'hackathon-admin-payments'>(() => {
+  const [legalView, setLegalView] = useState<LegalView | null>(() =>
+    typeof window !== 'undefined' ? legalViewFromHash(window.location.hash) : null,
+  );
+  const [currentView, setCurrentView] = useState<'home' | 'login' | 'team' | 'events' | 'clubs' | 'opportunities' | 'community' | 'legal' | 'hackathon-payment' | 'hackathon-admin-payments'>(() => {
     if (typeof window !== 'undefined') {
+      if (legalViewFromHash(window.location.hash)) return 'legal';
       const path = window.location.pathname;
       const hash = window.location.hash;
       if (hash.startsWith('#hackathon-payment')) return 'hackathon-payment';
@@ -37,6 +47,7 @@ export default function App() {
       if (path === '/events' || hash.startsWith('#events')) return 'events';
       if (path === '/clubs' || hash === '#clubs') return 'clubs';
       if (path === '/opportunities' || hash === '#opportunities') return 'opportunities';
+      if (path === '/community' || hash === '#community') return 'community';
       return 'home';
     }
     return 'home';
@@ -57,7 +68,12 @@ export default function App() {
     const handleUrlChange = () => {
       const hash = window.location.hash;
       const path = window.location.pathname;
-      if (hash.startsWith('#hackathon-payment')) {
+      const legal = legalViewFromHash(hash);
+      if (legal) {
+        setLegalView(legal);
+        setCurrentView('legal');
+        window.scrollTo({ top: 0 });
+      } else if (hash.startsWith('#hackathon-payment')) {
         setCurrentView('hackathon-payment');
       } else if (hash === '#hackathon-admin-payments') {
         setCurrentView('hackathon-admin-payments');
@@ -76,6 +92,8 @@ export default function App() {
         setCurrentView('clubs');
       } else if (path === '/opportunities' || hash === '#opportunities') {
         setCurrentView('opportunities');
+      } else if (path === '/community' || hash === '#community') {
+        setCurrentView('community');
       } else {
         setCurrentView('home');
       }
@@ -106,6 +124,12 @@ export default function App() {
     setCurrentView('clubs');
     window.location.hash = '#clubs';
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const navigateToCommunity = () => {
+    setCurrentView('community');
+    window.location.hash = '#community';
+    window.scrollTo({ top: 0 });
   };
 
   const navigateToOpportunities = () => {
@@ -255,7 +279,24 @@ export default function App() {
         onOpenTeam={navigateToTeam}
         onOpenLogin={navigateToLogin}
         onOpenContact={() => setShowContactModal(true)}
+        onOpenCommunity={navigateToCommunity}
       />
+    );
+  }
+
+  if (currentView === 'legal' && legalView) {
+    return (
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading…</div>}>
+        <LegalPage view={legalView} onNavigateHome={navigateToHome} onOpenLogin={navigateToLogin} />
+      </Suspense>
+    );
+  }
+
+  if (currentView === 'community') {
+    return (
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading community…</div>}>
+        <CommunityPage onNavigateHome={navigateToHome} onOpenLogin={navigateToLogin} onOpenClubs={navigateToClubs} />
+      </Suspense>
     );
   }
 
