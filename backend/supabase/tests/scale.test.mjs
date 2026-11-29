@@ -32,7 +32,7 @@ describe(`scale: ${USERS} users, ${USERS} messages [local database]`, () => {
   const results = { started_at: new Date().toISOString(), environment: 'embedded PostgreSQL 17 (local), single process', users: USERS, concurrency: CONCURRENCY };
   let users;
   let clubs;
-  before(async () => { db = await startDatabase({ poolMax: CONCURRENCY + 5 }); });
+  before(async () => { db = await startDatabase({ poolMax: CONCURRENCY + 5, communication: true }); });
   after(async () => {
     results.finished_at = new Date().toISOString();
     const dir = new URL('./load/results/', import.meta.url);

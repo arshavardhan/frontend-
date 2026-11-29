@@ -23,7 +23,13 @@ async function freePort() {
   });
 }
 
-export async function startDatabase({ port: requestedPort, withFixtures = false, eligibility = { mode: 'adults_only', minimum_age: 18 }, effectivePolicies = true, poolMax = 250, postgresFlags = [] } = {}) {
+// communication: false (default) tests the release configuration, where chat,
+// DMs, presence, channels, attachments and the announcement feed are switched
+// off by migration 202611300001. Suites for those deferred features pass
+// communication: true, which applies the re-enable script after the migrations.
+const enableCommunicationFile = path.resolve(here, '../../rollback/202611300001_enable_communication.sql');
+
+export async function startDatabase({ port: requestedPort, withFixtures = false, eligibility = { mode: 'adults_only', minimum_age: 18 }, effectivePolicies = true, poolMax = 250, postgresFlags = [], communication = false } = {}) {
   const port = requestedPort ?? await freePort();
   const dataDir = path.join(os.tmpdir(), `teklozy-pg-${process.pid}-${Date.now()}-${port}`);
   const server = new EmbeddedPostgres({
@@ -51,6 +57,7 @@ export async function startDatabase({ port: requestedPort, withFixtures = false,
       throw error;
     }
   }
+  if (communication) await admin.query(fs.readFileSync(enableCommunicationFile, 'utf8'));
   if (withFixtures) await admin.query(fs.readFileSync(fixturesFile, 'utf8'));
   // The migrations ship with the eligibility policy deliberately unset (new
   // sign-ups blocked). Feature tests run under an adults-only policy; privacy
@@ -173,5 +180,5 @@ export async function startDatabase({ port: requestedPort, withFixtures = false,
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 
-  return { admin, pool, config, createUser, as, rpc, rpcRows, service, stop, server, dataDir };
+  return { admin, pool, config, createUser, as, rpc, rpcRows, service, stop, server, dataDir, enableCommunication: () => admin.query(fs.readFileSync(enableCommunicationFile, 'utf8')) };
 }

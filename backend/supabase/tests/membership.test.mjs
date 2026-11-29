@@ -183,6 +183,8 @@ describe('membership integrity', () => {
   });
 
   it('persists announcements only for authorized publishers; members-only by default, public only when chosen', async () => {
+    // The announcement feed is deferred with communication; exercise it with the feature re-enabled.
+    await db.enableCommunication();
     const student = await db.createUser('announce-student@teklozy.test');
     await expectError(db.rpc(student, 'publish_club_announcement', ['dev-club', 'Hello world', 'Body text', false, 'members', null]), /not allowed/);
     const row = await db.rpc(reviewer, 'publish_club_announcement', ['dev-club', 'Kickoff', 'Meet on Saturday', true, 'members', null]);

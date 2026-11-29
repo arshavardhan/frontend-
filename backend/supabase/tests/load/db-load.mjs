@@ -200,7 +200,7 @@ async function main() {
   console.log('environment', env);
   for (const n of USERS) {
     for (const scenario of SCENARIOS) {
-      const db = await startDatabase({ poolMax: POOL });
+      const db = await startDatabase({ poolMax: POOL, communication: true });
       try {
         await relaxLimits(db, true);
         const users = await seedUsers(db, n);

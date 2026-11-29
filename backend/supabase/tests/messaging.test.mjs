@@ -13,7 +13,7 @@ describe('club channels and durable messaging', () => {
   let announcements;
   let welcome;
   before(async () => {
-    db = await startDatabase();
+    db = await startDatabase({ communication: true }); // deferred feature suite
     alice = await makeMember(db, { username: 'alice' });
     bob = await makeMember(db, { username: 'bob' });
     carol = await makeMember(db, { club: OTHER_CLUB, username: 'carol' });

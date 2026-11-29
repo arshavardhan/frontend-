@@ -5,7 +5,7 @@ import { expectError, makeMember, resetRateLimits, applicationPayload, CLUB } fr
 
 describe('usernames and public identity', () => {
   let db;
-  before(async () => { db = await startDatabase(); });
+  before(async () => { db = await startDatabase({ communication: true }); }); // deferred feature suite
   after(async () => db?.stop());
   beforeEach(async () => resetRateLimits(db));
 

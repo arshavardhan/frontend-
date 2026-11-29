@@ -9,7 +9,7 @@ describe('rollback of migration 0011 [local database]', () => {
   let db;
   after(async () => db?.stop());
   it('applies the down script, keeps members-only announcements hidden and core messaging working', async () => {
-    db = await startDatabase();
+    db = await startDatabase({ communication: true }); // uses community fixtures
     const lead = await makeMember(db, { role: 'owner' });
     await db.rpc(lead, 'publish_club_announcement', [CLUB, 'Private note', 'Members only text', false, 'members', null]);
     await db.admin.query(fs.readFileSync(new URL('../rollback/202611280011_down.sql', import.meta.url), 'utf8'));

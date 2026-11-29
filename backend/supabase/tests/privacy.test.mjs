@@ -42,7 +42,7 @@ async function readable(db, user, channel) {
 
 describe('privacy, consent, eligibility, rights and grievances [local database]', () => {
   let db;
-  before(async () => { db = await startDatabase(); });
+  before(async () => { db = await startDatabase({ communication: true }); }); // covers community privacy paths too
   after(async () => db?.stop());
   beforeEach(async () => {
     await resetRateLimits(db);

@@ -163,7 +163,7 @@ export const submitPrivacyRequest = (type: Exclude<PrivacyRequest['request_type'
   rpc<PrivacyRequest>('submit_privacy_request', { p_type: type, p_details: details });
 export const requestErasure = (reason: string | null) => rpc<PrivacyRequest>('request_account_erasure', { p_reason: reason });
 export const cancelRequest = (id: string) => rpc<PrivacyRequest>('cancel_privacy_request', { p_request_id: id });
-export const exportMyData = () => rpc<Record<string, unknown>>('export_my_data_v2');
+export const exportMyData = () => rpc<Record<string, unknown>>('export_my_data_v3');
 export const correctDetails = (fullName: string, institution: string) =>
   rpc<{ full_name: string; institution_name: string }>('correct_my_personal_details', { p_full_name: fullName, p_institution_name: institution });
 export const setNominee = (name: string | null, relationship: string, email: string) =>

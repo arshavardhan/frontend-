@@ -15,7 +15,7 @@ describe('backup restore re-applies erasures [local database, physical restore]'
   after(async () => db?.stop());
 
   it('does not resurrect an erased account after restoring an older backup', async () => {
-    db = await startDatabase();
+    db = await startDatabase({ communication: true }); // uses community fixtures
     const victim = await makeMember(db);
     const keeper = await makeMember(db);
     const general = await channelId(db, 'general');

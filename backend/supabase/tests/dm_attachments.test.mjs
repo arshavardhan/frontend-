@@ -9,7 +9,7 @@ describe('direct messages, blocking and private attachments', () => {
   let ben;
   let cam;
   before(async () => {
-    db = await startDatabase();
+    db = await startDatabase({ communication: true }); // deferred feature suite
     ana = await makeMember(db, { username: 'ana_dm' });
     ben = await makeMember(db, { username: 'ben_dm', club: OTHER_CLUB }); // DMs work across clubs
     cam = await makeMember(db, { username: 'cam_dm' });

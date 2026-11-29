@@ -30,7 +30,7 @@ describe('realtime authorization, revocation and moderation', () => {
   let bob;
   let general;
   before(async () => {
-    db = await startDatabase();
+    db = await startDatabase({ communication: true }); // deferred feature suite
     owner = await makeMember(db, { username: 'owner_1', role: 'owner' });
     mod = await makeMember(db, { username: 'mod_1', role: 'moderator' });
     alice = await makeMember(db, { username: 'alice_rt' });

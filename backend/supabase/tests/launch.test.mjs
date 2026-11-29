@@ -14,7 +14,7 @@ describe('club places, announcements and traffic controls [local database]', () 
   let db;
   let clubs;
   before(async () => {
-    db = await startDatabase();
+    db = await startDatabase({ communication: true }); // deferred feature suite
     clubs = (await db.admin.query('select id from public.clubs order by id')).rows.map((r) => r.id);
     assert.equal(clubs.length, 5, 'five launch clubs');
   });
