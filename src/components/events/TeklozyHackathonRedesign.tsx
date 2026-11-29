@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   ArrowRight,
@@ -36,8 +36,26 @@ import {
   Gift,
   FileText,
 } from 'lucide-react';
-import { TeklozyEvent, EventRegistration, TeamMember } from '../../types/events';
-import { registerForEvent } from '../../lib/eventsService';
+import { TeklozyEvent, EventRegistration } from '../../types/events';
+import {
+  type CheckoutConfig,
+  type RegistrationSummary,
+  FALLBACK_SUPPORT_EMAIL,
+  acceptPaymentTerms,
+  createPaymentOrder,
+  formatInr,
+  friendlyPaymentError,
+  getCheckoutConfig,
+  getMyRegistration,
+  isSignedIn,
+  openHostedCheckout,
+  rememberReturnAfterLogin,
+  saveMyRegistration,
+} from '../../lib/hackathonPayments';
+
+// ₹150 per participant is the fee published on this page; the server's
+// payments.event_config is authoritative and is shown once loaded.
+const PUBLISHED_FEE_PER_PARTICIPANT_MINOR = 15000;
 
 interface TeklozyHackathonRedesignProps {
   event?: TeklozyEvent;
@@ -282,7 +300,6 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
   event,
   registeredEventIds = [],
   onOpenMyRegistrations,
-  onRegisteredSuccess,
 }) => {
   const [activeTab, setActiveTab] = useState<InfoTab>('overview');
   const [activeTrack, setActiveTrack] = useState<string>('agri');
@@ -299,6 +316,19 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
   const [regDone, setRegDone] = useState<boolean>(false);
   const [confirmedPassId, setConfirmedPassId] = useState<string>('');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+
+  // Server-side checkout state (fee, terms, availability) and the signed-in
+  // user's own registration. Nothing here is trusted for payment confirmation.
+  const [checkoutConfig, setCheckoutConfig] = useState<CheckoutConfig | null>(null);
+  const [myRegistration, setMyRegistration] = useState<RegistrationSummary | null>(null);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [termsChecked, setTermsChecked] = useState<boolean>(false);
+  const [savedNotice, setSavedNotice] = useState<string>('');
+  const payLock = useRef(false);
+
+  useEffect(() => {
+    getCheckoutConfig().then(setCheckoutConfig).catch(() => setCheckoutConfig(null));
+  }, []);
 
   const [reg, setReg] = useState({
     name: '',
@@ -345,16 +375,52 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
     });
   };
 
-  const totalFee = reg.teamSize * 150;
+  const feePerParticipantMinor = checkoutConfig?.feePerParticipantMinor ?? PUBLISHED_FEE_PER_PARTICIPANT_MINOR;
+  const totalFeeMinor = reg.teamSize * feePerParticipantMinor;
+  const totalFee = formatInr(totalFeeMinor).replace('₹', '');
+  const checkoutAvailable = Boolean(checkoutConfig?.checkoutAvailable);
+  const supportEmail = checkoutConfig?.supportEmail || FALLBACK_SUPPORT_EMAIL;
+  const detailsLocked = Boolean(myRegistration?.attempt && ['ACTIVE', 'CREATING'].includes(myRegistration.attempt.status));
+  const isPaid = myRegistration?.paymentStatus === 'Paid';
+
+  const refreshMyRegistration = async () => {
+    const authed = await isSignedIn().catch(() => false);
+    setSignedIn(authed);
+    if (!authed) {
+      setMyRegistration(null);
+      return null;
+    }
+    try {
+      const summary = await getMyRegistration();
+      setMyRegistration(summary);
+      return summary;
+    } catch {
+      return null;
+    }
+  };
 
   const openRegistration = (preselectedTrack?: string, preselectedProblem?: string) => {
     setStep(0);
     setRegDone(false);
     setFormError('');
+    setSavedNotice('');
     setDialog('');
     if (preselectedTrack) updateReg('track', preselectedTrack);
     if (preselectedProblem) updateReg('problem', preselectedProblem);
     setRegOpen(true);
+    refreshMyRegistration().then((summary) => {
+      if (summary && summary.paymentStatus === 'Paid') {
+        setConfirmedPassId(summary.reference);
+        setRegDone(true);
+      } else if (summary && summary.attempt && ['ACTIVE', 'CREATING'].includes(summary.attempt.status)) {
+        setStep(2);
+      }
+    });
+  };
+
+  const goToSignIn = () => {
+    rememberReturnAfterLogin('#events/teklozy-hackathon-2026');
+    window.location.hash = '#login';
   };
 
   const closeRegistrationModal = () => {
@@ -473,59 +539,88 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
   }, []);
 
   const handleCompleteRegistration = async () => {
+    // Duplicate-click protection: one request at a time, even before React re-renders.
+    if (payLock.current) return;
+    payLock.current = true;
     setIsProcessing(true);
     setFormError('');
+    setSavedNotice('');
+    let redirecting = false;
     try {
-      const extraCount = reg.teamSize - 1;
-      const detailedMembers: TeamMember[] = additionalMembers.slice(0, extraCount).map((m, idx) => ({
-        name: m.name.trim(),
-        email: m.email.trim(),
-        phone: m.phone.trim(),
-        college: m.college.trim(),
-        department: m.department.trim(),
-        year: m.year,
-        github: m.github.trim(),
-        linkedin: m.linkedin.trim(),
-        role: `Member ${idx + 2}`,
-      }));
-
-      const regResult = await registerForEvent({
-        eventId: 'teklozy-hackathon-2026',
-        eventTitle: 'Teklozy Hackathon 2026',
-        fullName: reg.name.trim(),
-        email: reg.email.trim(),
-        phone: reg.phone.trim(),
-        college: reg.college.trim(),
-        degree: 'B.Tech / Undergraduate',
-        branch: reg.department.trim() || 'Computer Science',
-        currentYear: reg.year,
-        location: 'Chalapathi Institute of Engineering and Technology, Guntur',
-        participationType: 'Team',
-        teamName: reg.teamName.trim(),
-        teamSize: reg.teamSize,
-        teamMembers: detailedMembers,
-        preferredDomain: reg.track,
-        technicalSkills: TRACKS_DATA.find((t) => t.name === reg.track)?.skills || [],
-        experienceLevel: 'Intermediate',
-        githubUrl: reg.github.trim() || undefined,
-        linkedinUrl: reg.linkedin.trim() || undefined,
-        motivation: `Selected Challenge: ${reg.problem} (${reg.track})`,
-        challengeTitle: reg.problem,
-        paymentAmount: totalFee,
-        paymentStatus: 'paid',
-        teamMembersDetailed: detailedMembers,
-      });
-
-      setConfirmedPassId(regResult.id);
-      if (onRegisteredSuccess) {
-        onRegisteredSuccess(regResult);
+      if (!(await isSignedIn())) {
+        setSignedIn(false);
+        setFormError('Please sign in before registering. Your team leader account receives the confirmation.');
+        return;
       }
-      setRegDone(true);
+      setSignedIn(true);
+
+      // 1. Save (or update) the team on the server. The server computes the amount.
+      let summary = myRegistration;
+      if (!detailsLocked) {
+        const extraCount = reg.teamSize - 1;
+        summary = await saveMyRegistration({
+          teamName: reg.teamName.trim(),
+          challengeDomain: reg.track as 'Agriculture' | 'Medical' | 'Finance',
+          challengeName: reg.problem,
+          leaderName: reg.name.trim(),
+          leaderEmail: reg.email.trim(),
+          leaderPhone: reg.phone.trim(),
+          leaderCollege: reg.college.trim(),
+          leaderDepartment: reg.department.trim(),
+          leaderYear: reg.year,
+          leaderGithub: reg.github.trim(),
+          leaderLinkedin: reg.linkedin.trim(),
+          members: additionalMembers.slice(0, extraCount).map((m) => ({
+            fullName: m.name.trim(),
+            email: m.email.trim(),
+            phone: m.phone.trim(),
+            college: m.college.trim(),
+            department: m.department.trim(),
+            year: m.year,
+            github: m.github.trim(),
+            linkedin: m.linkedin.trim(),
+          })),
+        });
+        setMyRegistration(summary);
+      }
+      if (!summary) throw new Error('Registration could not be saved.');
+
+      // 2. Paid checkout only when staff have configured and opened it.
+      if (!checkoutAvailable || !checkoutConfig?.termsVersion) {
+        setSavedNotice(
+          `Your team is saved (reference ${summary.reference}) but is not confirmed yet. Online payment has not opened; we will email the team leader when it does.`
+        );
+        return;
+      }
+      if (!termsChecked) {
+        setFormError('Please accept the payment and refund terms to continue.');
+        return;
+      }
+      if (!summary.termsAccepted) {
+        summary = await acceptPaymentTerms(summary.reference, checkoutConfig.termsVersion);
+        setMyRegistration(summary);
+      }
+
+      // 3. Server creates (or reuses) the Cashfree order; we only receive a session id.
+      const order = await createPaymentOrder(summary.reference);
+      if (order.status === 'already_paid') {
+        setMyRegistration(order.summary);
+        setConfirmedPassId(order.summary.reference);
+        setRegDone(true);
+        return;
+      }
+      // 4. Hosted checkout. Card/UPI details are entered on Cashfree's page.
+      redirecting = true;
+      await openHostedCheckout(order.paymentSessionId, order.mode);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Unable to complete registration. Please check your details.';
-      setFormError(msg);
+      redirecting = false;
+      setFormError(friendlyPaymentError(err));
+      refreshMyRegistration();
     } finally {
-      setIsProcessing(false);
+      if (!redirecting) {
+        payLock.current = false;
+        setIsProcessing(false);
+      }
     }
   };
 
@@ -1220,6 +1315,14 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                         {formError}
                       </div>
                     )}
+                    {signedIn === false && step === 0 && (
+                      <div role="status" style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', color: '#1E3A8A', padding: '10px 14px', borderRadius: '10px', fontSize: '12.5px', marginBottom: '14px', display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <span>The team leader needs to sign in to register and pay. Sign in first so your details are not lost.</span>
+                        <button type="button" className="pill-button dark" style={{ padding: '8px 14px', fontSize: '12px' }} onClick={goToSignIn}>
+                          Sign in <ArrowUpRight size={14} />
+                        </button>
+                      </div>
+                    )}
                     {/* STEP 0: TEAM LEADER DETAILS */}
                     {step === 0 && (
                       <>
@@ -1465,7 +1568,7 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
 
                           <div className="fee-breakdown">
                             <div>
-                              <span>Registration Fee (<span className="rupee">₹</span>150 × {reg.teamSize})</span>
+                              <span>Registration Fee ({formatInr(feePerParticipantMinor)} × {reg.teamSize})</span>
                               <b><span className="rupee">₹</span>{totalFee}</b>
                             </div>
                             <div>
@@ -1478,9 +1581,62 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                             </div>
                           </div>
 
+                          <p className="tk-pay-basis" style={{ fontSize: '12.5px', color: '#4b5563', margin: '10px 0 0', lineHeight: 1.5 }}>
+                            <b>One payment per team.</b> The team leader pays once for all {reg.teamSize} participants.
+                            Your place is confirmed only after Cashfree confirms the payment to our server.
+                            {checkoutConfig?.taxNote ? ` ${checkoutConfig.taxNote}` : ''}
+                          </p>
+
+                          {detailsLocked && myRegistration && (
+                            <div className="tk-pay-notice" role="status" style={{ marginTop: '12px', background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E', padding: '10px 14px', borderRadius: '10px', fontSize: '12.5px' }}>
+                              A payment is already open for registration <b>{myRegistration.reference}</b>
+                              {' '}({formatInr(myRegistration.amountMinor)}). Continue below to complete it, or{' '}
+                              <a href={`#hackathon-payment?order_id=${encodeURIComponent(myRegistration.attempt?.orderId ?? '')}`}>check its status</a>.
+                            </div>
+                          )}
+
+                          {signedIn === false && (
+                            <div className="tk-pay-notice" role="status" style={{ marginTop: '12px', background: '#EFF6FF', border: '1px solid #BFDBFE', color: '#1E3A8A', padding: '10px 14px', borderRadius: '10px', fontSize: '12.5px', display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                              <span>Sign in as the team leader to save your registration and pay.</span>
+                              <button type="button" className="pill-button dark" style={{ padding: '8px 14px', fontSize: '12px' }} onClick={goToSignIn}>
+                                Sign in <ArrowUpRight size={14} />
+                              </button>
+                            </div>
+                          )}
+
+                          {checkoutAvailable && checkoutConfig?.refundPolicyUrl ? (
+                            <label className="tk-pay-terms" style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', marginTop: '12px', fontSize: '12.5px', color: '#1f2937', cursor: 'pointer' }}>
+                              <input
+                                type="checkbox"
+                                checked={termsChecked}
+                                onChange={(e) => setTermsChecked(e.target.checked)}
+                                style={{ marginTop: '3px', width: '16px', height: '16px' }}
+                              />
+                              <span>
+                                I am paying for my whole team and accept the{' '}
+                                <a href={checkoutConfig.refundPolicyUrl} target="_blank" rel="noopener noreferrer">payment &amp; refund policy</a>
+                                {checkoutConfig.termsVersion ? ` (version ${checkoutConfig.termsVersion})` : ''}.
+                              </span>
+                            </label>
+                          ) : (
+                            <div className="tk-pay-notice" role="status" style={{ marginTop: '12px', background: '#F3F4F6', border: '1px solid #E5E7EB', color: '#374151', padding: '10px 14px', borderRadius: '10px', fontSize: '12.5px' }}>
+                              Online payment has not opened yet. You can save your team now; it is <b>not confirmed</b> until payment is completed.
+                            </div>
+                          )}
+
+                          {savedNotice && (
+                            <div className="tk-pay-notice" role="status" style={{ marginTop: '12px', background: '#ECFDF5', border: '1px solid #A7F3D0', color: '#065F46', padding: '10px 14px', borderRadius: '10px', fontSize: '12.5px' }}>
+                              {savedNotice}
+                            </div>
+                          )}
+
                           <div className="secure-note">
-                            <ShieldCheck /> Cashfree Hosted Checkout Integration • Secure sandbox verification active.
+                            <ShieldCheck /> Payment happens on Cashfree&apos;s secure hosted page. Card and UPI details never reach Teklozy.
+                            {checkoutConfig?.environment === 'SANDBOX' && checkoutAvailable ? ' TEST MODE: no real money is charged.' : ''}
                           </div>
+                          <p style={{ fontSize: '11.5px', color: '#6b7280', margin: '8px 0 0' }}>
+                            Payment questions? Email <a href={`mailto:${supportEmail}`}>{supportEmail}</a> with your registration reference.
+                          </p>
                         </div>
                       </>
                     )}
@@ -1498,7 +1654,7 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                     <div className="summary-price">
                       <span>SQUAD REGISTRATION</span>
                       <strong><span className="rupee">₹</span>{totalFee}</strong>
-                      <small><span className="rupee">₹</span>150 per participant</small>
+                      <small>{formatInr(feePerParticipantMinor)} per participant · one payment per team</small>
                     </div>
                     <div className="summary-includes">
                       <b>Included in your registration</b>
@@ -1545,16 +1701,22 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                   ) : (
                     <button
                       className="pill-button dark"
-                      disabled={isProcessing}
+                      disabled={isProcessing || (checkoutAvailable && !termsChecked)}
+                      aria-busy={isProcessing}
                       onClick={handleCompleteRegistration}
                     >
-                      {isProcessing ? `Processing ₹${totalFee}...` : `Pay ₹${totalFee} & Confirm`} <ArrowUpRight />
+                      {isProcessing
+                        ? 'Please wait…'
+                        : checkoutAvailable
+                        ? `Pay ₹${totalFee} securely`
+                        : 'Save registration'}{' '}
+                      <ArrowUpRight />
                     </button>
                   )}
                 </div>
 
                 <div className="registration-foot">
-                  <ShieldCheck /> Verified registration. Offline pass issued upon confirmation.
+                  <ShieldCheck /> Your registration is confirmed only after payment is verified. Offline pass issued upon confirmation.
                 </div>
               </>
             ) : (
@@ -1562,16 +1724,35 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                 <div className="success-icon">
                   <CheckCircle2 />
                 </div>
-                <div className="eyebrow">
-                  <i></i> REGISTRATION VERIFIED
-                </div>
-                <h2>
-                  You&apos;re on your<br />
-                  <em>way to build.</em>
-                </h2>
-                <p>
-                  Your registration for Teklozy Hackathon 2026 has been confirmed. Pass ID: <b>{confirmedPassId}</b>. Please present this at Chalapathi Institute, Guntur on Dec 19 at 9:00 AM IST.
-                </p>
+                {isPaid && myRegistration?.registrationStatus === 'Confirmed' ? (
+                  <>
+                    <div className="eyebrow">
+                      <i></i> PAYMENT VERIFIED · REGISTRATION CONFIRMED
+                    </div>
+                    <h2>
+                      You&apos;re on your<br />
+                      <em>way to build.</em>
+                    </h2>
+                    <p>
+                      Your team&apos;s registration for Teklozy Hackathon 2026 is confirmed. Reference: <b>{confirmedPassId}</b>. Please present this at Chalapathi Institute, Guntur on Dec 19 at 9:00 AM IST.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="eyebrow">
+                      <i></i> PAYMENT RECEIVED · UNDER REVIEW
+                    </div>
+                    <h2>
+                      We have your<br />
+                      <em>payment.</em>
+                    </h2>
+                    <p>
+                      Your payment for reference <b>{confirmedPassId}</b> is verified, but your place is not confirmed yet
+                      {myRegistration?.registrationStatus === 'Waitlisted' ? ' because the event is full; you are on the waitlist' : ''}.
+                      Our team will contact the team leader. Questions: <a href={`mailto:${supportEmail}`}>{supportEmail}</a>.
+                    </p>
+                  </>
+                )}
                 <button className="pill-button dark" onClick={closeRegistrationModal}>
                   Done <ArrowUpRight />
                 </button>

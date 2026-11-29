@@ -12,6 +12,9 @@ import { ClubsPage } from './components/pages/ClubsPage';
 import { OpportunitiesPage } from './components/pages/OpportunitiesPage';
 import { TeklozyPreloader } from './components/ui/TeklozyPreloader';
 import { HackathonFloatingNotification } from './components/ui/HackathonFloatingNotification';
+import { HackathonPaymentStatusPage } from './components/events/HackathonPaymentStatusPage';
+import { HackathonPaymentsAdmin } from './components/events/HackathonPaymentsAdmin';
+import { takeReturnAfterLogin } from './lib/hackathonPayments';
 import { useTeklozyJourney } from './hooks/useTeklozyJourney';
 
 export default function App() {
@@ -23,10 +26,12 @@ export default function App() {
     }
     return 'discover';
   });
-  const [currentView, setCurrentView] = useState<'home' | 'login' | 'team' | 'events' | 'clubs' | 'opportunities'>(() => {
+  const [currentView, setCurrentView] = useState<'home' | 'login' | 'team' | 'events' | 'clubs' | 'opportunities' | 'hackathon-payment' | 'hackathon-admin-payments'>(() => {
     if (typeof window !== 'undefined') {
       const path = window.location.pathname;
       const hash = window.location.hash;
+      if (hash.startsWith('#hackathon-payment')) return 'hackathon-payment';
+      if (hash === '#hackathon-admin-payments') return 'hackathon-admin-payments';
       if (path === '/login' || hash === '#login') return 'login';
       if (path === '/team' || hash === '#team') return 'team';
       if (path === '/events' || hash.startsWith('#events')) return 'events';
@@ -52,7 +57,11 @@ export default function App() {
     const handleUrlChange = () => {
       const hash = window.location.hash;
       const path = window.location.pathname;
-      if (path === '/login' || hash === '#login') {
+      if (hash.startsWith('#hackathon-payment')) {
+        setCurrentView('hackathon-payment');
+      } else if (hash === '#hackathon-admin-payments') {
+        setCurrentView('hackathon-admin-payments');
+      } else if (path === '/login' || hash === '#login') {
         setCurrentView('login');
       } else if (path === '/team' || hash === '#team') {
         setCurrentView('team');
@@ -154,7 +163,11 @@ export default function App() {
       <>
         {isLoading && <TeklozyPreloader onComplete={() => setIsLoading(false)} />}
         <LoginPage
-          onNavigateHome={navigateToHome}
+          onNavigateHome={() => {
+            const target = takeReturnAfterLogin();
+            if (target) window.location.hash = target;
+            else navigateToHome();
+          }}
           onOpenContact={() => setShowContactModal(true)}
         />
         <ContactUsModal
@@ -163,6 +176,19 @@ export default function App() {
         />
       </>
     );
+  }
+
+  if (currentView === 'hackathon-payment') {
+    return (
+      <HackathonPaymentStatusPage
+        onBackToHackathon={() => navigateToEvents('detail')}
+        onOpenLogin={navigateToLogin}
+      />
+    );
+  }
+
+  if (currentView === 'hackathon-admin-payments') {
+    return <HackathonPaymentsAdmin onBack={() => navigateToEvents('detail')} />;
   }
 
   // If viewing the dedicated Our Team Page

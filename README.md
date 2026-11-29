@@ -75,6 +75,14 @@ Vercel's SPA rewrite is configured in `vercel.json` so direct route visits resol
 - Events and career listings are empty-state placeholders; no synthetic events or jobs are shown. Unconfirmed sample team profiles and numeric team/placement claims are also withheld until real details are supplied.
 - The existing company email and LinkedIn destination have been retained because updated official values were not supplied.
 
+## Hackathon registration payments (Cashfree)
+
+Team registration for Teklozy Hackathon 2026 is paid through Cashfree hosted checkout, using Supabase Edge
+Functions and PostgreSQL. Merchant keys are Edge Function secrets only, never `VITE_` variables. Paid checkout
+stays disabled until the organisers set the refund policy, tax treatment and capacity rules. See
+[`docs/payments/PAYMENTS.md`](docs/payments/PAYMENTS.md) for setup, deployment and operations, and
+[`docs/payments/SANDBOX_TESTING.md`](docs/payments/SANDBOX_TESTING.md) for the sandbox checklist.
+
 ## Build and checks
 
 ```bash

@@ -67,7 +67,20 @@ describe('Teklozy Hackathon 2026 Unified Tabs & Updates Quality Gate', () => {
     assert.match(redesignCode, /2 members –/);
     assert.match(redesignCode, /3 members –/);
     assert.match(redesignCode, /4 members –/);
-    assert.match(redesignCode, /totalFee\s*=\s*reg\.teamSize\s*\*\s*150/);
+    // Display price: server-configured fee (payments.event_config), falling back to the
+    // published ₹150 per participant. The browser never sends an amount to the server.
+    assert.match(redesignCode, /PUBLISHED_FEE_PER_PARTICIPANT_MINOR\s*=\s*15000/);
+    assert.match(redesignCode, /totalFeeMinor\s*=\s*reg\.teamSize\s*\*\s*feePerParticipantMinor/);
+    assert.doesNotMatch(redesignCode, /paymentStatus:\s*'paid'/);
+  });
+
+  test('7. PAYMENT SAFETY: paid state comes only from the server; hosted checkout only', () => {
+    const lib = fs.readFileSync('src/lib/hackathonPayments.ts', 'utf8');
+    assert.match(redesignCode, /createPaymentOrder\(summary\.reference\)/);
+    assert.match(redesignCode, /openHostedCheckout/);
+    assert.doesNotMatch(lib, /CASHFREE_SECRET|x-client-secret|VITE_CASHFREE/);
+    assert.doesNotMatch(lib, /localStorage\.setItem/);
+    assert.match(lib, /sdk\.cashfree\.com\/js\/v3\/cashfree\.js/);
   });
 
   test('5. COLLABORATION SECTION REMOVED: No community-gallery, Ideas are better when shared, or Different minds', () => {
