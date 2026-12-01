@@ -11,7 +11,7 @@ product. Until each item is resolved, the related flow stays unavailable or show
 
 | # | Decision / dependency | Effect today | Where it is set |
 |---|---|---|---|
-| 1 | **Legal review and publication of Terms of Use and Privacy Policy.** Drafts `1.2.0-draft` are never in force. | `submit_club_application` refuses with `policies_not_in_effect` | `publish_policy_version(...)` with a review reference (docs/privacy/POLICY_VERSIONING.md) |
+| 1 | **Legal review and publication of Terms of Use and Privacy Policy.** Drafts `1.2.1-draft` are never in force (1.2.1 adds the Terms of Use "Paid events" section). | `submit_club_application` refuses with `policies_not_in_effect` | `publish_policy_version(...)` with a review reference (docs/privacy/POLICY_VERSIONING.md) |
 | 2 | **Approved age-eligibility policy**: adults only, or minors with verified parental consent (procedure + floor age) | Refuses with `eligibility_policy_not_configured` | `set_eligibility_policy(...)` |
 | 3 | Staff who review applications (`profiles.role = 'management'` or club owners) | Nobody can approve | SQL by the owner (docs/privacy/runbooks/ACCESS_CONTROL.md) |
 
@@ -20,7 +20,7 @@ product. Until each item is resolved, the related flow stays unavailable or show
 | # | Decision | Column in `payments.event_config` |
 |---|---|---|
 | 4 | ~~Capacity unit~~ **Decided 29 Nov:** teams; ~100 expected, more accepted | `capacity_unit = teams` |
-| 5 | ~~Refund policy~~ **Decided:** non-refundable (duplicate/wrong-amount payments returned). Still open: event cancelled/postponed by Teklozy | `/#hackathon-terms`, `terms_version = hackathon-2026-v1` |
+| 5 | ~~Refund policy~~ **Decided:** non-refundable (duplicate/wrong-amount payments returned). Event cancelled by Teklozy → full refund; postponed → carries over, refund on request within 7 days (drafted, owner to confirm) | `/#hackathon-terms`, `terms_version = hackathon-2026-v2` |
 | 6 | ~~Tax wording~~ **Decided:** ₹150 inclusive of all applicable taxes. Still open: GST liability (ask your CA) | `tax_note` |
 | 7 | ~~Over capacity~~ **Decided:** `admit` (all paid teams confirmed) | `over_capacity_action` |
 | 8 | Support address for payment questions (optional; pages point to the Contact form meanwhile) | `support_email` |
@@ -53,6 +53,6 @@ event page and FAQ and are already configured.
 | # | Item |
 |---|---|
 | 19 | Production Supabase project ref and region, Vercel project/region, backup/PITR plan |
-| 20 | Authorisation to apply migrations `202611280001`…`202611300004` to staging, then production |
+| 20 | Authorisation to apply migrations `202611280001`…`202612010002` to staging, then production |
 | 21 | Schedules: `process-privacy-jobs` (privacy/erasure/retention), `cleanup-attachments` (storage hygiene), `cashfree-reconcile` (only once Cashfree is configured) |
 | 22 | When to re-enable communication (chat, DMs, presence, channels, attachments, announcement feed): moderation staffing, Realtime budget, attachment scanning, community policy review |

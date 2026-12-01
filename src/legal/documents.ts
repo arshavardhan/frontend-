@@ -35,7 +35,7 @@ export interface PolicyDocument {
   sections: PolicySection[];
 }
 
-const VERSION = '1.2.0-draft';
+const VERSION = '1.2.1-draft';
 
 export const TERMS: PolicyDocument = {
   slug: 'terms',
@@ -101,8 +101,17 @@ export const TERMS: PolicyDocument = {
       ],
     },
     {
+      id: 'paid-events',
+      heading: '7. Paid events',
+      blocks: [
+        'Some events, such as the Teklozy Hackathon, charge a registration fee. Each paid event has its own event terms, shown and accepted before payment. For the Hackathon these are the Hackathon Terms at /#hackathon-terms. If the event terms and these Terms differ on an event matter, the event terms apply.',
+        'The fee shown on the payment page is the full amount, inclusive of all applicable taxes. Payments are processed by Cashfree Payments on its hosted checkout; Teklozy never receives your card, UPI or bank details.',
+        'A registration is confirmed only after the payment provider confirms the payment to Teklozy. Fees are non-refundable, except as the event terms provide (for example, duplicate or wrong-amount charges, or an event Teklozy cancels).',
+      ],
+    },
+    {
       id: 'service',
-      heading: '7. The service',
+      heading: '8. The service',
       blocks: [
         'Teklozy is offered as it is. We work to keep it available and secure, but we cannot promise it will be uninterrupted or error-free. Club membership decisions are made by club reviewers and Teklozy staff and are not guaranteed.',
         'We may change or discontinue features. If we discontinue the community, we will give reasonable notice and a way to export your data where practical.',
@@ -110,28 +119,28 @@ export const TERMS: PolicyDocument = {
     },
     {
       id: 'liability',
-      heading: '8. Liability',
+      heading: '9. Liability',
       blocks: [
         'Nothing in these Terms limits liability that cannot be limited under Indian law, including liability for fraud or for our failure to take reasonable security measures. Subject to that, we are not liable for indirect or consequential loss arising from your use of Teklozy. {{tbc:Any monetary cap on liability is to be decided with legal counsel.}}',
       ],
     },
     {
       id: 'ending',
-      heading: '9. Ending your use',
+      heading: '10. Ending your use',
       blocks: [
         'You can stop using Teklozy and ask us to delete your account at any time from the Privacy Center. Deletion is explained in our Privacy Rights page.',
       ],
     },
     {
       id: 'changes',
-      heading: '10. Changes to these Terms',
+      heading: '11. Changes to these Terms',
       blocks: [
         'Each version of these Terms has a version number and effective date, and earlier versions are kept on record. Editorial changes (such as fixing typos or clarifying wording without changing meaning) take effect when published. For material changes we will tell you in advance and ask you to accept the new Terms before you continue posting in the community.',
       ],
     },
     {
       id: 'law',
-      heading: '11. Governing law and contact',
+      heading: '12. Governing law and contact',
       blocks: [
         'These Terms are governed by the laws of India. {{governingLawAndJurisdiction}}',
         'Questions: {{supportEmail}}. Complaints: see the Grievance page.',

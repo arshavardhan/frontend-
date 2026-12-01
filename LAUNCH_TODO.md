@@ -23,9 +23,12 @@ Tick the boxes as you go.
 - [ ] **Tax:** ask your CA whether Teklozy must charge/pay GST on the fee. GST is not added on top, so students
       always pay ₹150 each; if GST applies, it comes out of the ₹150. If the CA wants the wording changed, edit
       `tax_note` (step 5.4) and `src/lib/hackathonTerms.ts`.
-- [ ] **If Teklozy cancels or postpones the hackathon**, are fees refunded? Edit the "[to be confirmed …]" line in
-      `src/lib/hackathonTerms.ts`, then bump `HACKATHON_TERMS_VERSION` there **and** `terms_version` in step 5.4
-      (they must match).
+- [x] **If Teklozy cancels or postpones the hackathon** — *drafted in Hackathon Terms v2 (please confirm)*:
+      cancelled → full refund to every paid team; postponed or moved online → registration carries over, and a team
+      that cannot take part can ask for a full refund within 7 days of the announcement. If you want a different
+      rule, edit section 4 of `src/lib/hackathonTerms.ts`, bump `HACKATHON_TERMS_VERSION`, and add a migration that
+      sets the same `terms_version` (see `backend/supabase/migrations/202612010001_hackathon_terms_v2.sql`).
+      If you ever cancel: enable refunds for that run (`refunds_enabled = true`) and refund from the admin page.
 - [ ] **Age rule for club applications:** adults only (18+), or also under-18s with verified parental consent?
 - [ ] **Which public e-mail is real:** `hello@teklozy.com` (footer) or `contact@teklozy.com` (contact form)?
 - [ ] **Club page numbers** ("127+ active members", per-club member counts): confirm or remove in
@@ -147,13 +150,13 @@ Club applications are **blocked by the database** until steps 6.2–6.4 are done
        hosting region, e-mail provider, backup retention, governing law, CERT-In contact.
 2. [ ] Lawyer reviews the drafts in `src/legal/documents.ts` (Terms, Privacy, Cookies, Grievance, Children,
        Privacy Rights) and `src/lib/hackathonTerms.ts`.
-3. [ ] Publish the reviewed versions: in `src/legal/documents.ts` change `VERSION` from `'1.2.0-draft'` to e.g.
-       `'1.2.0'`, set `POLICY_PUBLICATION.legallyReviewed = true`, run `node scripts/policy-hashes.mjs`, then for each
+3. [ ] Publish the reviewed versions: in `src/legal/documents.ts` change `VERSION` from `'1.2.1-draft'` to e.g.
+       `'1.2.1'`, set `POLICY_PUBLICATION.legallyReviewed = true`, run `node scripts/policy-hashes.mjs`, then for each
        policy, signed in as a `manage_policies` user (SQL Editor snippet below):
        ```sql
        begin;
        select set_config('request.jwt.claims', json_build_object('sub', (select id from auth.users where email='YOU@example.com'), 'role','authenticated')::text, true);
-       select public.publish_policy_version('terms', '1.2.0', current_date, '<sha256 from the script>', 'material',
+       select public.publish_policy_version('terms', '1.2.1', current_date, '<sha256 from the script>', 'material',
               'First reviewed version', '<lawyer review reference>');
        -- repeat for 'privacy' and the other policies
        commit;
@@ -183,7 +186,7 @@ Club applications are **blocked by the database** until steps 6.2–6.4 are done
 |---|---|
 | `src/legal/operator.ts` | Your company, contact, Grievance Officer and hosting details (step 6.1) |
 | `src/legal/documents.ts` | Final policy version after legal review (step 6.3) |
-| `src/lib/hackathonTerms.ts` | Event-cancellation refund rule; bump the version if the text changes (step 1) |
+| `src/lib/hackathonTerms.ts` | Hackathon Terms (v2). Confirm the cancellation/postponement rule; bump the version and add a matching `terms_version` migration if any text changes |
 | `backend/supabase/functions/.env` (do not commit) | Cashfree keys, APP_URL, ALLOWED_ORIGINS, CRON_SECRET (steps 2.9, 4.3) |
 | Vercel environment variables | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (step 5.1) |
 | `src/components/clubs/ClubsLandingView.tsx` | Real member numbers, or remove them (step 1) |

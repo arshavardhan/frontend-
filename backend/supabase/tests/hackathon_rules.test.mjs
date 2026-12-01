@@ -1,4 +1,4 @@
-// Owner decisions for hackathon payments (migration 202611300005) and the
+// Owner decisions for hackathon payments (migrations 202611300005, 202612010001) and the
 // registration/payment edge cases. Mocked provider state; no Cashfree calls.
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,7 +22,7 @@ describe('hackathon business rules and edge cases', () => {
     members: [{ fullName: 'Mate One', email: `mate-${tag()}@example.test`, phone: '9123456789', college: 'CIET' }],
     ...overrides,
   }])).rows[0].r);
-  const accept = (user, ref, v = 'hackathon-2026-v1') => db.as(user, (c) => c.query('select public.accept_hackathon_payment_terms($1, $2)', [ref, v]));
+  const accept = (user, ref, v = 'hackathon-2026-v2') => db.as(user, (c) => c.query('select public.accept_hackathon_payment_terms($1, $2)', [ref, v]));
   const open = () => db.admin.query(`update payments.event_config set checkout_enabled = true, registration_deadline = now() + interval '7 days' where event_id = $1`, [EVENT]);
   const close = () => db.admin.query(`update payments.event_config set checkout_enabled = false where event_id = $1`, [EVENT]);
   const order = async (user, ref) => {
@@ -41,7 +41,7 @@ describe('hackathon business rules and edge cases', () => {
     assert.deepEqual(cfg.blockers, ['checkout_disabled']);
     assert.equal(cfg.checkoutAvailable, false);
     assert.equal(cfg.feePerParticipantMinor, 15000);
-    assert.equal(cfg.termsVersion, 'hackathon-2026-v1');
+    assert.equal(cfg.termsVersion, 'hackathon-2026-v2');
     assert.equal(cfg.refundPolicyUrl, '/#hackathon-terms');
     assert.match(cfg.taxNote, /inclusive of all applicable taxes.*non-refundable/);
     const row = (await db.admin.query('select capacity_unit, over_capacity_action, refunds_enabled from payments.event_config where event_id = $1', [EVENT])).rows[0];
@@ -87,6 +87,20 @@ describe('hackathon business rules and edge cases', () => {
       const ok = await svc('begin_attempt', s.reference, leader.id, 'SANDBOX');
       assert.equal(ok.outcome, 'new');
       assert.equal(ok.attempt.amount_minor, 45000, '3 participants × ₹150');
+    } finally { await close(); }
+  });
+
+  it('refuses the superseded v1 terms and makes an earlier v1 acceptance stop counting (terms v2)', async () => {
+    await open();
+    try {
+      const leader = await db.createUser({});
+      const s = await save(leader);
+      await expectError(accept(leader, s.reference, 'hackathon-2026-v1'), /changed/);
+      // Simulate a leader who accepted v1 before migration 202612010001 shipped.
+      await db.admin.query(`update public.hackathon_teams set terms_version_accepted = 'hackathon-2026-v1', terms_accepted_at = now() where registration_id = $1`, [s.reference]);
+      assert.equal((await svc('begin_attempt', s.reference, leader.id, 'SANDBOX')).reason, 'terms_not_accepted');
+      await accept(leader, s.reference);
+      assert.equal((await svc('begin_attempt', s.reference, leader.id, 'SANDBOX')).outcome, 'new');
     } finally { await close(); }
   });
 

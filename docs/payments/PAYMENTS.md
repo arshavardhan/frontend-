@@ -74,7 +74,7 @@ and deprecated; drop them after confirming they are empty.
 ## Before checkout can open
 
 > **Update 29 Nov 2026:** migration `202611300005` sets the owner's decisions (teams, admit all paid teams,
-> non-refundable, ₹150 inclusive of all applicable taxes, Hackathon Terms `hackathon-2026-v1`). The only
+> non-refundable, ₹150 inclusive of all applicable taxes, Hackathon Terms `hackathon-2026-v2`). The only
 > remaining blocker is `checkout_disabled`; see `../../LAUNCH_TODO.md`. The table below is kept for reference.
 
 `select public.get_hackathon_checkout_config('teklozy-hackathon-2026');` lists `blockers`. Checkout opens only when

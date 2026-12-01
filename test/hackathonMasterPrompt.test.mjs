@@ -115,10 +115,17 @@ describe('Hackathon payment rules (owner decisions 29 Nov 2026)', () => {
   const terms = fs.readFileSync('src/lib/hackathonTerms.ts', 'utf8');
   const redesign = fs.readFileSync('src/components/events/TeklozyHackathonRedesign.tsx', 'utf8');
   const migration = fs.readFileSync('backend/supabase/migrations/202611300005_hackathon_business_rules.sql', 'utf8');
+  const termsV2 = fs.readFileSync('backend/supabase/migrations/202612010001_hackathon_terms_v2.sql', 'utf8');
 
-  test('terms version matches the server configuration', () => {
+  test('terms version matches the server configuration (latest terms migration)', () => {
     const version = terms.match(/HACKATHON_TERMS_VERSION = '([^']+)'/)[1];
-    assert.match(migration, new RegExp(`terms_version = '${version}'`));
+    assert.match(termsV2, new RegExp(`terms_version = '${version}'`));
+  });
+
+  test('terms settle event cancellation and postponement (no open placeholders)', () => {
+    assert.doesNotMatch(terms, /'\[to be confirmed/i);
+    assert.match(terms, /cancels the event, every team that paid gets a full refund/);
+    assert.match(terms, /postpones the event.*carry over.*within 7 days/s);
   });
 
   test('fee is non-refundable, tax-inclusive and paid by the leader for the team', () => {

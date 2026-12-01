@@ -59,9 +59,11 @@ use a mocked Cashfree, and run against a real PostgreSQL.
 | More than 100 (or 250) teams pay | All paid teams are confirmed (`over_capacity_action = admit`) | DB | hackathon_rules |
 | Team details change after payment | Locked; leader contacts organisers | DB | hackathon_rules |
 | Leader wants a refund (no-show, dropout, changed mind) | Not refundable; server refuses `refunds_disabled` | DB | hackathon_rules |
+| Teklozy cancels the event | Full refund to every paid team (Hackathon Terms v2 §4); operator enables refunds for that run | Terms + admin refunds | hackathon_rules |
+| Teklozy postpones / moves online | Registration carries over; refund on request within 7 days of the announcement | Terms | — |
+| Leader accepted Terms v1 but has not paid | Must accept v2 before checkout (version mismatch blocks order creation) | DB | hackathon_rules |
 | Leader deletes their account after paying | Personal data removed; payment record kept without personal data | DB | release_scope |
 
 ## Open (needs an owner decision)
 
-* What happens to fees if Teklozy cancels or postpones the event (marked "[to be confirmed]" in the terms).
 * Whether teammates should also confirm by e-mail before the team is confirmed (today the leader confirms they agreed).

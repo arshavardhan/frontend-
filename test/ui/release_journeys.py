@@ -77,7 +77,7 @@ class Mock:
                 return await ok(self.places)
             if fn == "get_hackathon_checkout_config":
                 return await ok({"eventId": "teklozy-hackathon-2026", "feePerParticipantMinor": 15000, "currency": "INR", "minTeamSize": 2,
-                    "maxTeamSize": 4, "paymentBasis": "team", "registrationDeadline": "2026-12-12T18:29:00Z", "termsVersion": "hackathon-2026-v1",
+                    "maxTeamSize": 4, "paymentBasis": "team", "registrationDeadline": "2026-12-12T18:29:00Z", "termsVersion": "hackathon-2026-v2",
                     "refundPolicyUrl": "/#hackathon-terms", "taxNote": "The fee is ₹150 per participant, inclusive of all applicable taxes, and is non-refundable.",
                     "supportEmail": None, "environment": "SANDBOX",
                     "checkoutAvailable": self.config_open, "blockers": [] if self.config_open else ["checkout_disabled"]})

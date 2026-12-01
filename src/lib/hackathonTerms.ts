@@ -1,7 +1,7 @@
 // Teklozy Hackathon 2026 — participation, payment and refund terms.
 //
 // The version string must equal payments.event_config.terms_version
-// (migration 202611300005). Changing the text materially means: bump the
+// (latest: migration 202612010001). Changing the text materially means: bump the
 // version here AND in event_config; teams that accepted an older version are
 // asked to accept again before paying (the server checks the version).
 //
@@ -10,7 +10,7 @@
 // and pays; more than the ~100 expected teams are accepted.
 // Marked [to be confirmed] = decisions not yet made; never shown as final.
 
-export const HACKATHON_TERMS_VERSION = 'hackathon-2026-v1';
+export const HACKATHON_TERMS_VERSION = 'hackathon-2026-v2';
 
 export interface TermsSection {
   id: string;
@@ -54,7 +54,8 @@ export const HACKATHON_TERMS: TermsSection[] = [
     points: [
       'Once paid, the registration fee is not refunded. This includes not attending, arriving late, a teammate dropping out, leaving early, or removal for breaking these terms.',
       'Exception: if you are charged twice for the same team, or charged an amount different from the fee shown, the extra or wrong payment is refunded to the original payment method. Bank processing times apply.',
-      '[to be confirmed: what happens to fees if Teklozy cancels or postpones the event]',
+      'If Teklozy cancels the event, every team that paid gets a full refund to the original payment method.',
+      'If Teklozy postpones the event or changes it to online, paid registrations carry over to the new date or format. If your team cannot take part after that change, the leader can ask for a full refund within 7 days of our announcement.',
     ],
   },
   {
