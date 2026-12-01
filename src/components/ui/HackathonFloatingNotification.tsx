@@ -70,10 +70,10 @@ export const HackathonFloatingNotification: React.FC<HackathonFloatingNotificati
         </div>
         <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-300 font-medium">
           <Calendar size={12} className="text-sky-400 shrink-0" />
-          <span>19–20 Dec 2026 • 48H Sprint</span>
+          <span>19–20 Dec 2026 • 24H Sprint</span>
         </div>
         <p className="text-[11px] sm:text-xs text-slate-400 leading-snug pt-0.5">
-          Free registration, verified certificates & real-world problem domains.
+          Registrations open, verified certificates & real-world problem domains.
         </p>
       </div>
 
