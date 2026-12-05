@@ -49,6 +49,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
 
   // Submission / Loading states
@@ -126,12 +127,23 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           phone,
           remember: rememberMe,
         });
-        setIsSuccess(true);
-        if (needsEmailConfirmation) {
-          setSuccessMessage('Account created! Please check your email to verify your account before logging in.');
-          return;
+        if (!needsEmailConfirmation) {
+          await signOut();
         }
-        setSuccessMessage(`Account created! Welcome to ${roleDetails.title}.`);
+        setPassword('');
+        setConfirmPassword('');
+        setShowPassword(false);
+        setShowConfirmPassword(false);
+        setAuthMode('login');
+        if (typeof window !== 'undefined') {
+          window.location.hash = '#login';
+        }
+        setSuccessMessage(
+          needsEmailConfirmation
+            ? 'Account created! Please verify your email, then sign in below.'
+            : 'Account created successfully! Please sign in with your email and password.'
+        );
+        return;
       } else {
         const session = await signIn(email, password, rememberMe);
         const actualRole = await getUserRole(session.user.id, session.access_token);
@@ -352,6 +364,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             ) : (
               <>
                 {authError && <div role="alert" className="mb-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{authError}</div>}
+                {successMessage && (
+                  <div role="status" className="mb-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
+                    {successMessage}
+                  </div>
+                )}
                 {/* 4. Credentials Form */}
                 <form onSubmit={handleSubmit} className="space-y-2">
                   {authMode === 'signup' && !isRecoveryMode && (
@@ -441,7 +458,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       )}
                     </div>
                     <div className="relative">
-                      <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                      <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type={showPassword ? 'text' : 'password'}
                         required
@@ -449,15 +466,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder={isRecoveryMode ? 'Enter your new password' : '••••••••••••'}
-                        className="w-full pl-9 pr-9 py-1.5 sm:py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-[#0088E0] focus:ring-1 focus:ring-[#0088E0]/20"
+                        className="w-full pl-9 pr-10 py-1.5 sm:py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-[#0088E0] focus:ring-1 focus:ring-[#0088E0]/20"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
                         aria-label="Toggle password visibility"
                       >
-                        {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
                   </div>
@@ -468,16 +485,24 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         Confirm Password
                       </label>
                       <div className="relative">
-                        <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                        <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
-                          type={showPassword ? 'text' : 'password'}
+                          type={showConfirmPassword ? 'text' : 'password'}
                           required
                           minLength={8}
                           value={confirmPassword}
                           onChange={(e) => setConfirmPassword(e.target.value)}
                           placeholder="Re-enter password"
-                          className="w-full pl-9 pr-3 py-1.5 sm:py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-[#0088E0] focus:ring-1 focus:ring-[#0088E0]/20"
+                          className="w-full pl-9 pr-10 py-1.5 sm:py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-[#0088E0] focus:ring-1 focus:ring-[#0088E0]/20"
                         />
+                        <button
+                          type="button"
+                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                          aria-label="Toggle confirm password visibility"
+                        >
+                          {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
                       </div>
                     </div>
                   )}

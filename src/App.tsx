@@ -197,7 +197,7 @@ export default function App() {
         navigateToEvents('detail');
         return;
       }
-      navigateToProfile();
+      navigateToHome();
     };
 
     return (
