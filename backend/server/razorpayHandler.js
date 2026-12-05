@@ -5,7 +5,7 @@ import { bearerToken, getSupabaseConfig, serviceHeaders, verifySupabaseAccessTok
 // The fee is decided here, on the server. The browser only says how many
 // people are in the team; it never chooses the amount or currency.
 export const HACKATHON_EVENT_ID = 'teklozy-hackathon-2026';
-export const FEE_PER_PARTICIPANT_PAISE = 15000; // ₹150, inclusive of all applicable taxes
+export const FEE_PER_PARTICIPANT_PAISE = 15000; // ₹150 per participant
 export const MIN_TEAM_SIZE = 2;
 export const MAX_TEAM_SIZE = 4;
 

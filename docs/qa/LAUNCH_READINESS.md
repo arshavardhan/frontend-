@@ -53,7 +53,7 @@ Mocked results are **not** evidence that Razorpay, Supabase or Google work in pr
    provider configured and tested (not verified here).
 6. **Live payments (needs your explicit go-ahead):** swap to `rzp_live_` keys and add the Live webhook only after
    step 4 passes and Razorpay has activated the account.
-7. **Owner decisions:** GST treatment of the ₹150 fee (ask your CA); legal review of the Hackathon Terms (v3) — not
+7. **Owner decisions:** legal review of the Hackathon Terms (v3) — not
    done; the public contact e-mail (`teklozy@gmail.com` in the terms); whether a student may re-apply to a club after a
    rejection or withdrawal (currently not allowed); registration deadline 12 Dec 2026 23:59 IST
    (`HACKATHON_REGISTRATION_CLOSES_AT` to change); confirm the Discord community mentioned in the copy exists.
