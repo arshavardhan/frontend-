@@ -23,7 +23,7 @@ export const REGISTRATION_CLOSED_MESSAGE = 'Registration for Teklozy Hackathon 2
 // a database outage never lets a second payment through.
 export async function findHackathonRegistration(userId, email, env = process.env) {
   const { supabaseUrl, serviceRoleKey } = getSupabaseConfig(env);
-  if (!serviceRoleKey) throw new Error('SUPABASE_SERVICE_ROLE_KEY is not configured.');
+  if (!serviceRoleKey) throw new Error('SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) is not configured.');
   const url = new URL(`${supabaseUrl}/rest/v1/hackathon_registrations`);
   url.searchParams.set('select', 'id,registration_id,team_name,payment_status,payment_reference,user_id');
   const filters = [`user_id.eq.${userId}`];

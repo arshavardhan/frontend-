@@ -5,7 +5,8 @@
 export function getSupabaseConfig(env = process.env) {
   const supabaseUrl = (env.VITE_SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL || '').replace(/\/$/, '');
   const anonKey = (env.VITE_SUPABASE_ANON_KEY || env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY || '').trim();
-  const serviceRoleKey = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  // SUPABASE_SECRET_KEY (sb_secret_...) or the legacy SUPABASE_SERVICE_ROLE_KEY.
+  const serviceRoleKey = (env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   if (!supabaseUrl || !anonKey) {
     throw new Error('Supabase URL or Anon Key is not configured on the server.');
   }
@@ -17,13 +18,16 @@ export function getSupabaseConfig(env = process.env) {
 export function serviceUnavailableIfNoServiceKey(env = process.env) {
   const { serviceRoleKey } = getSupabaseConfig(env);
   if (serviceRoleKey) return null;
-  console.error('[Teklozy] SUPABASE_SERVICE_ROLE_KEY is not configured on the server.');
+  console.error('[Teklozy] SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) is not configured on the server.');
   return { statusCode: 503, body: { ok: false, error: 'This service is temporarily unavailable. Please try again later.' } };
 }
 
+// The same key goes in both headers. This works with the legacy JWT
+// service_role key and with the new secret keys (sb_secret_...), which
+// Supabase accepts in Authorization only when it equals the apikey header.
 export function serviceHeaders(env = process.env) {
-  const { anonKey, serviceRoleKey } = getSupabaseConfig(env);
-  return { apikey: anonKey, Authorization: `Bearer ${serviceRoleKey}`, 'Content-Type': 'application/json' };
+  const { serviceRoleKey } = getSupabaseConfig(env);
+  return { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}`, 'Content-Type': 'application/json' };
 }
 
 export async function verifySupabaseAccessToken(accessToken, env = process.env) {

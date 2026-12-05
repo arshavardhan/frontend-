@@ -219,3 +219,14 @@ describe('No Cashfree or secrets in the shipped code', () => {
     assert.match(read('src/lib/hackathonTerms.ts'), new RegExp(`HACKATHON_TERMS_VERSION = '${HACKATHON_TERMS_VERSION}'`));
   });
 });
+
+describe('Supabase server key', () => {
+  it('sends the same key in apikey and Authorization (works with sb_secret_ keys and legacy service_role)', async () => {
+    const { serviceHeaders } = await import('../backend/server/supabaseAuth.js');
+    const h = serviceHeaders({ VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_ANON_KEY: 'sb_publishable_x', SUPABASE_SECRET_KEY: 'sb_secret_abc' });
+    assert.equal(h.apikey, 'sb_secret_abc');
+    assert.equal(h.Authorization, 'Bearer sb_secret_abc');
+    const legacy = serviceHeaders({ VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'eyJ.legacy' });
+    assert.equal(legacy.apikey, 'eyJ.legacy');
+  });
+});

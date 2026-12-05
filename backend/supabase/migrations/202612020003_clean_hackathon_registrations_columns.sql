@@ -16,6 +16,12 @@ alter table public.hackathon_registrations add column if not exists track text;
 alter table public.hackathon_registrations add column if not exists registration_status text default 'Submitted';
 
 -- 1. Backfill canonical columns from any temporary duplicate columns on existing rows
+--    (only while the old columns still exist, so this file can be run again).
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'hackathon_registrations' and column_name = 'leader_name') then
+    execute $sql$
 update public.hackathon_registrations
 set
   team_leader_name = coalesce(nullif(team_leader_name, ''), leader_name),
@@ -36,7 +42,10 @@ where
   or email is null
   or phone is null
   or college is null
-  or track is null;
+  or track is null
+    $sql$;
+  end if;
+end $$;
 
 -- 2. Drop redundant duplicate columns
 alter table public.hackathon_registrations

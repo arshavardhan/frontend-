@@ -27,7 +27,7 @@ Mocked results are **not** evidence that Razorpay, Supabase or Google work in pr
 
 ## Blockers (in order)
 
-1. **Database migrations on production (needs your authorisation).** Apply, in order, any of these not yet applied:
+1. **Supabase (step-by-step in `docs/qa/SUPABASE_TODO.md`, SQL in `supabase-launch/`).** Database migrations on production (needs your authorisation). Apply, in order, any of these not yet applied:
    `202612020003_clean_hackathon_registrations_columns.sql` (now safe on fresh and existing databases),
    `202612050001_launch_security_hardening.sql`, `202612050002_razorpay_payment_ledger.sql`.
    Before applying `202612050001`, check for problems it refuses to paper over:
@@ -38,10 +38,10 @@ Mocked results are **not** evidence that Razorpay, Supabase or Google work in pr
    After applying, run `select * from public.audit_launch_integrity();` (service role / SQL editor) and fix by hand:
    students over two club places, accounts that gave themselves the Mentor role at sign-up, Paid rows without a payment.
    Nothing is deleted or changed automatically.
-2. **Vercel environment variables (Production and Preview).** Server only: `SUPABASE_SERVICE_ROLE_KEY`,
+2. **Vercel environment variables (Production and Preview).** Server only: `SUPABASE_SECRET_KEY` (`sb_secret_…`; or legacy `SUPABASE_SERVICE_ROLE_KEY`),
    `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `GOOGLE_PROJECT_ID`,
    `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY`, `GOOGLE_HACKATHON_SHEET_ID`, `GOOGLE_CLUBS_SHEET_ID`.
-   Browser: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (optional `VITE_RAZORPAY_KEY_ID`). Without the service key
+   Browser: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (optional `VITE_RAZORPAY_KEY_ID`). Without the server key
    registration and club applications show "temporarily unavailable" (by design). See `.env.example`.
 3. **Razorpay webhook.** Dashboard → Accounts & Settings → Webhooks → + Add New Webhook, in **Test Mode first**
    (Test and Live have separate webhooks): URL `https://<your-domain>/api/razorpay-webhook`, secret =

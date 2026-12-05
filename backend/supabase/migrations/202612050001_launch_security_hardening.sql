@@ -61,8 +61,7 @@ $$;
 -- 2. Server-only writes to hackathon registrations ----------------------------
 drop policy if exists "Authenticated users can insert own hackathon registrations" on public.hackathon_registrations;
 drop policy if exists "Authenticated users can update own hackathon registrations" on public.hackathon_registrations;
-revoke insert, update, delete on public.hackathon_registrations from anon, authenticated;
-revoke all on public.hackathon_registrations from anon;
+revoke all on public.hackathon_registrations from anon, authenticated;
 grant select on public.hackathon_registrations to authenticated;
 
 alter table public.hackathon_registrations add column if not exists razorpay_order_id text;
@@ -96,8 +95,10 @@ create unique index if not exists hackathon_reg_user_event_uniq
 -- 4. Server-only inserts to club applications ---------------------------------
 drop policy if exists "Anyone can submit club application" on public.club_applications;
 drop policy if exists "Students can insert own club applications" on public.club_applications;
-revoke insert on public.club_applications from anon, authenticated;
-revoke select on public.club_applications from anon;
+-- Least privilege: students read their own rows (RLS); mentors/management
+-- may also update through RLS policies. Nothing else from the browser.
+revoke all on public.club_applications from anon, authenticated;
+grant select, update on public.club_applications to authenticated;
 
 -- 5. Two-club rule ------------------------------------------------------------
 create or replace function public.club_application_occupies_place(p_status text)
@@ -253,11 +254,21 @@ begin
     end if;
   end loop;
 end $$;
-drop policy if exists "Allow anonymous creation of hackathon teams" on public.hackathon_teams;
-drop policy if exists "Allow reading confirmed teams" on public.hackathon_teams;
-drop policy if exists "Allow anonymous creation of participants" on public.hackathon_participants;
-drop policy if exists "Allow reading participants" on public.hackathon_participants;
-drop policy if exists "Allow reading cashfree orders" on public.cashfree_orders;
+-- (only where the tables exist; a project without them is fine)
+do $$
+begin
+  if to_regclass('public.hackathon_teams') is not null then
+    drop policy if exists "Allow anonymous creation of hackathon teams" on public.hackathon_teams;
+    drop policy if exists "Allow reading confirmed teams" on public.hackathon_teams;
+  end if;
+  if to_regclass('public.hackathon_participants') is not null then
+    drop policy if exists "Allow anonymous creation of participants" on public.hackathon_participants;
+    drop policy if exists "Allow reading participants" on public.hackathon_participants;
+  end if;
+  if to_regclass('public.cashfree_orders') is not null then
+    drop policy if exists "Allow reading cashfree orders" on public.cashfree_orders;
+  end if;
+end $$;
 
 -- 7. Resume storage ------------------------------------------------------------
 drop policy if exists "Applicants can upload resume" on storage.objects;
