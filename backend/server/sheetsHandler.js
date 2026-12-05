@@ -209,6 +209,16 @@ export async function hasRecordIdInSheet(spreadsheetId, recordId, tabName = 'Reg
   return values.some((row) => Array.isArray(row) && String(row[0] || '').trim() === String(recordId).trim());
 }
 
+// Text typed by applicants is written with valueInputOption=USER_ENTERED, so a
+// value starting with = + - @ (or a tab/CR) would run as a spreadsheet formula
+// (e.g. =IMPORTXML to leak the sheet). Prefix such values with an apostrophe
+// so Sheets stores them as plain text.
+export function sheetCell(value) {
+  if (value === undefined || value === null) return '';
+  const text = String(value);
+  return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+}
+
 export async function appendGoogleSheetRow(spreadsheetId, rowValues, tabName = 'Registrations', env = process.env, headers = null, deduplicateId = null) {
   if (!spreadsheetId) {
     throw new Error('Missing spreadsheetId for Google Sheets append.');
@@ -235,7 +245,7 @@ export async function appendGoogleSheetRow(spreadsheetId, rowValues, tabName = '
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        values: [rowValues.map((v) => (v === undefined || v === null ? '' : String(v)))],
+        values: [rowValues.map(sheetCell)],
       }),
     }
   );
@@ -504,7 +514,7 @@ export async function updateClubApplicationSheetStatus(application, env = proces
         Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ values: [[application.status]] }),
+      body: JSON.stringify({ values: [[sheetCell(application.status)]] }),
     }
   );
   if (application.membershipId) {
@@ -516,7 +526,7 @@ export async function updateClubApplicationSheetStatus(application, env = proces
           Authorization: `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ values: [[application.membershipId]] }),
+        body: JSON.stringify({ values: [[sheetCell(application.membershipId)]] }),
       }
     );
   }

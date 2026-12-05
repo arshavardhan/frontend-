@@ -1,0 +1,13 @@
+{
+  "name": "teklozy-supabase-tests",
+  "private": true,
+  "type": "module",
+  "description": "Applies every migration to a throwaway PostgreSQL 17 server and tests RLS, grants and business rules as anon/authenticated users.",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 --test-timeout=600000 *.test.mjs"
+  },
+  "devDependencies": {
+    "embedded-postgres": "17.12.0-beta.19",
+    "pg": "^8.16.0"
+  }
+}

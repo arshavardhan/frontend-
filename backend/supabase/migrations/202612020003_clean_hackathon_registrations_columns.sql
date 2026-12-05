@@ -4,6 +4,17 @@
 -- Migration: 202612020003_clean_hackathon_registrations_columns.sql
 -- ============================================================================
 
+-- 0. Make sure the canonical columns exist. On the hosted project they were
+--    created outside the migrations; without this, a fresh database (local,
+--    staging, disaster recovery) cannot be rebuilt from the repository.
+--    Every statement is a no-op where the column already exists.
+alter table public.hackathon_registrations add column if not exists team_leader_name text;
+alter table public.hackathon_registrations add column if not exists email text;
+alter table public.hackathon_registrations add column if not exists phone text;
+alter table public.hackathon_registrations add column if not exists college text;
+alter table public.hackathon_registrations add column if not exists track text;
+alter table public.hackathon_registrations add column if not exists registration_status text default 'Submitted';
+
 -- 1. Backfill canonical columns from any temporary duplicate columns on existing rows
 update public.hackathon_registrations
 set

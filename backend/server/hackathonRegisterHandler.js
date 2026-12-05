@@ -1,42 +1,19 @@
-import { verifyCashfreeOrder } from './cashfreeHandler.js';
-import { verifyRazorpaySignature } from './razorpayHandler.js';
+import crypto from 'node:crypto';
+import { confirmRazorpayPayment, hackathonFeePaise } from './razorpayHandler.js';
 import { syncHackathonRegistrationToSheet } from './sheetsHandler.js';
+import {
+  getSupabaseConfig,
+  randomPublicId,
+  requireRole,
+  serviceHeaders,
+  serviceUnavailableIfNoServiceKey,
+  verifySupabaseAccessToken,
+} from './supabaseAuth.js';
 
-function getSupabaseConfig(env = process.env) {
-  const supabaseUrl = (env.VITE_SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL || '').replace(/\/$/, '');
-  const anonKey = (env.VITE_SUPABASE_ANON_KEY || env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY || '').trim();
-  const serviceRoleKey = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  if (!supabaseUrl || !anonKey) {
-    throw new Error('Supabase URL or Anon Key is not configured on the server.');
-  }
-  return { supabaseUrl, anonKey, serviceRoleKey };
-}
-
-export async function verifySupabaseAccessToken(accessToken, env = process.env) {
-  if (!accessToken) {
-    return null;
-  }
-  const { supabaseUrl, anonKey } = getSupabaseConfig(env);
-  const res = await fetch(`${supabaseUrl}/auth/v1/user`, {
-    method: 'GET',
-    headers: {
-      apikey: anonKey,
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
-  if (!res.ok) {
-    return null;
-  }
-  const user = await res.json();
-  if (!user?.id) {
-    return null;
-  }
-  return user;
-}
+export { verifySupabaseAccessToken };
 
 function generateRegistrationId() {
-  const randomDigits = Math.floor(10000 + Math.random() * 90000);
-  return `TK-EVT-2026-${randomDigits}`;
+  return randomPublicId('TK-EVT-2026-', 8, crypto.randomBytes);
 }
 
 function validateRegistrationPayload(body) {
@@ -87,51 +64,89 @@ function validateRegistrationPayload(body) {
   return errors;
 }
 
-export async function handleHackathonRegistration({ body, authHeader, env = process.env }) {
+function toRegistrationResponse(saved, body = {}, fallbackMembers = []) {
+  const [domainPart, challengePart] = String(saved.track || '').split(' — ');
+  return {
+    id: saved.registration_id || saved.id,
+    dbId: saved.id,
+    eventId: saved.event_id || 'teklozy-hackathon-2026',
+    eventTitle: saved.event_title || 'Teklozy Hackathon 2026',
+    studentId: saved.user_id,
+    fullName: saved.team_leader_name,
+    email: saved.email,
+    phone: saved.phone,
+    college: saved.college,
+    degree: body.degree || 'B.Tech / Undergraduate',
+    branch: saved.leader_department || body.branch || '',
+    currentYear: saved.leader_year || body.currentYear || '',
+    location: 'Chalapathi Institute of Engineering and Technology, Guntur',
+    participationType: 'Team',
+    teamName: saved.team_name,
+    teamSize: saved.team_size,
+    teamMembers: saved.participants || fallbackMembers,
+    preferredDomain: domainPart || '',
+    challengeTitle: challengePart || '',
+    technicalSkills: Array.isArray(body.technicalSkills) ? body.technicalSkills : [],
+    experienceLevel: body.experienceLevel || 'Intermediate',
+    githubUrl: saved.leader_github || undefined,
+    linkedinUrl: saved.leader_linkedin || undefined,
+    motivation: `Selected Challenge: ${challengePart || ''} (${domainPart || ''})`,
+    paymentAmount: Number(saved.total_fee),
+    paymentStatus: saved.payment_status,
+    paymentReference: saved.payment_reference || undefined,
+    status: saved.registration_status || 'Submitted',
+    createdAt: saved.created_at,
+    updatedAt: saved.updated_at,
+  };
+}
+
+export async function handleHackathonRegistration({ body, authHeader, env = process.env, razorpayClient = null }) {
   const token = (authHeader || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) {
     return { statusCode: 401, body: { ok: false, error: 'Authentication required. Please log in with Google, GitHub, or email first.' } };
   }
 
+  const unavailable = serviceUnavailableIfNoServiceKey(env);
+  if (unavailable) return unavailable;
+
   const verifiedUser = await verifySupabaseAccessToken(token, env);
   if (!verifiedUser) {
     return { statusCode: 401, body: { ok: false, error: 'Your login session is invalid or expired. Please log in again.' } };
   }
+  const accountEmail = String(verifiedUser.email || '').trim().toLowerCase();
+  if (!accountEmail) {
+    return { statusCode: 400, body: { ok: false, error: 'Your account has no verified e-mail address.' } };
+  }
 
-  const { supabaseUrl, anonKey, serviceRoleKey } = getSupabaseConfig(env);
-  // Use service role key if configured server-side, otherwise use the verified user's JWT (RLS enforces user_id = auth.uid())
-  const dbToken = serviceRoleKey || token;
-  const dbHeaders = {
-    apikey: anonKey,
-    Authorization: `Bearer ${dbToken}`,
-    'Content-Type': 'application/json',
+  const { supabaseUrl } = getSupabaseConfig(env);
+  // Writes are server-only (RLS denies students), so use the service role.
+  const dbHeaders = serviceHeaders(env);
+
+  // The team leader is always the signed-in account; the e-mail sent by the
+  // browser is ignored.
+  const findExisting = async () => {
+    const dupUrl = new URL(`${supabaseUrl}/rest/v1/hackathon_registrations`);
+    dupUrl.searchParams.set('select', 'id,registration_id,email,team_name,registration_status,payment_status,payment_reference,user_id');
+    dupUrl.searchParams.set('or', `(user_id.eq.${verifiedUser.id},email.eq.${JSON.stringify(accountEmail)})`);
+    dupUrl.searchParams.set('event_id', 'eq.teklozy-hackathon-2026');
+    dupUrl.searchParams.set('limit', '1');
+    const dupRes = await fetch(dupUrl.toString(), { headers: dbHeaders });
+    if (!dupRes.ok) throw new Error('Could not check existing registrations.');
+    const rows = await dupRes.json();
+    return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
   };
+  const duplicateResponse = (row) => ({
+    statusCode: 409,
+    body: {
+      ok: false,
+      error: `You already have a hackathon registration (${row.registration_id || row.id}) for team "${row.team_name}".`,
+      existingRegistrationId: row.registration_id || row.id,
+    },
+  });
 
   if (body?.checkDuplicateOnly === true) {
-    const checkEmail = String(body.email || verifiedUser.email || '').trim().toLowerCase();
-    const dupUrl = new URL(`${supabaseUrl}/rest/v1/hackathon_registrations`);
-    dupUrl.searchParams.set('select', 'id,registration_id,email,team_name,registration_status');
-    dupUrl.searchParams.set(
-      'or',
-      checkEmail ? `(user_id.eq.${verifiedUser.id},email.eq.${checkEmail})` : `(user_id.eq.${verifiedUser.id})`
-    );
-    dupUrl.searchParams.set('limit', '1');
-
-    const dupRes = await fetch(dupUrl.toString(), { headers: dbHeaders });
-    if (dupRes.ok) {
-      const existingRows = await dupRes.json();
-      if (Array.isArray(existingRows) && existingRows.length > 0) {
-        const existingRegId = existingRows[0].registration_id || existingRows[0].id;
-        return {
-          statusCode: 409,
-          body: {
-            ok: false,
-            error: `You already have a hackathon registration (${existingRegId}) for team "${existingRows[0].team_name}".`,
-            existingRegistrationId: existingRegId,
-          },
-        };
-      }
-    }
+    const existing = await findExisting();
+    if (existing) return duplicateResponse(existing);
     return { statusCode: 200, body: { ok: true, eligible: true } };
   }
 
@@ -140,62 +155,48 @@ export async function handleHackathonRegistration({ body, authHeader, env = proc
     return { statusCode: 400, body: { ok: false, error: validationErrors[0], errors: validationErrors } };
   }
 
-  const leaderEmail = String(body.email).trim().toLowerCase();
+  const leaderEmail = accountEmail;
   const teamSize = Number(body.teamSize);
-  const totalFee = teamSize * 150;
+  const totalFee = hackathonFeePaise(teamSize) / 100;
 
-  // 1. Duplicate registration check in Supabase
-  const dupUrl = new URL(`${supabaseUrl}/rest/v1/hackathon_registrations`);
-  dupUrl.searchParams.set('select', 'id,registration_id,email,team_name,registration_status');
-  dupUrl.searchParams.set('or', `(user_id.eq.${verifiedUser.id},email.eq.${leaderEmail})`);
-  dupUrl.searchParams.set('limit', '1');
+  // 1. Payment is required, and is confirmed with Razorpay on the server
+  //    (signature, order owner, amount for this team size, captured). The
+  //    browser's own claims about payment are ignored.
+  if (!body.razorpay_order_id || !body.razorpay_payment_id || !body.razorpay_signature) {
+    return { statusCode: 402, body: { ok: false, error: 'Payment is required to register. Your place is not confirmed.' } };
+  }
+  const paymentId = String(body.razorpay_payment_id).trim();
 
-  const dupRes = await fetch(dupUrl.toString(), { headers: dbHeaders });
-  if (dupRes.ok) {
-    const existingRows = await dupRes.json();
-    if (Array.isArray(existingRows) && existingRows.length > 0) {
-      const existingRegId = existingRows[0].registration_id || existingRows[0].id;
-      return {
-        statusCode: 409,
-        body: {
-          ok: false,
-          error: `You already have a hackathon registration (${existingRegId}) for team "${existingRows[0].team_name}".`,
-          existingRegistrationId: existingRegId,
-        },
-      };
+  // Retry-safe: if this exact payment already created a registration for this
+  // account (e.g. the browser lost the first response), return it again.
+  const byPayment = await fetch(
+    `${supabaseUrl}/rest/v1/hackathon_registrations?select=*&payment_reference=eq.${encodeURIComponent(paymentId)}&limit=1`,
+    { headers: dbHeaders },
+  );
+  if (byPayment.ok) {
+    const rows = await byPayment.json().catch(() => []);
+    if (Array.isArray(rows) && rows[0]) {
+      if (rows[0].user_id !== verifiedUser.id) {
+        return { statusCode: 409, body: { ok: false, error: 'This payment has already been used for another registration.' } };
+      }
+      return { statusCode: 200, body: { ok: true, registration: toRegistrationResponse(rows[0], body), sheetsSync: { synced: Boolean(rows[0].sheets_synced), error: null }, replayed: true } };
     }
   }
 
-  // 2. Trusted server-side payment verification (never trust frontend payment-success claims)
-  let paymentStatus = 'Pending';
-  let registrationStatus = 'Submitted';
-  let paymentReference = body.orderId ? String(body.orderId).trim() : null;
-
-  if (body.razorpay_order_id && body.razorpay_payment_id && body.razorpay_signature) {
-    const rzpCheck = verifyRazorpaySignature({
-      razorpay_order_id: body.razorpay_order_id,
-      razorpay_payment_id: body.razorpay_payment_id,
-      razorpay_signature: body.razorpay_signature,
-      env,
-    });
-    if (!rzpCheck.valid) {
-      return {
-        statusCode: rzpCheck.statusCode || 400,
-        body: { ok: false, error: rzpCheck.error || 'Invalid Razorpay payment signature.' },
-      };
-    }
-    paymentStatus = 'Paid';
-    registrationStatus = 'Confirmed';
-    paymentReference = String(body.razorpay_payment_id).trim();
-  } else if (body.orderId && env.CASHFREE_APP_ID && env.CASHFREE_SECRET_KEY) {
-    const cfCheck = await verifyCashfreeOrder(String(body.orderId).trim());
-    if (cfCheck.isPaid) {
-      paymentStatus = 'Paid';
-      registrationStatus = 'Confirmed';
-    } else if (cfCheck.orderStatus === 'FAILED' || cfCheck.orderStatus === 'EXPIRED') {
-      paymentStatus = 'Failed';
-    }
+  const existing = await findExisting();
+  if (existing) {
+    const dup = duplicateResponse(existing);
+    dup.body.error += ` If you were charged again, keep your payment ID (${paymentId}) and contact the organisers for a refund of the duplicate payment.`;
+    return dup;
   }
+
+  const confirmation = await confirmRazorpayPayment({ body, userId: verifiedUser.id, teamSize, env, razorpayClient });
+  if (!confirmation.ok) {
+    return { statusCode: confirmation.statusCode, body: { ok: false, error: confirmation.error } };
+  }
+  const paymentStatus = 'Paid';
+  const registrationStatus = 'Confirmed';
+  const paymentReference = confirmation.paymentId;
 
   // 3. Build record & insert into public.hackathon_registrations
   const registrationId = generateRegistrationId();
@@ -236,8 +237,9 @@ export async function handleHackathonRegistration({ body, authHeader, env = proc
     total_fee: totalFee,
     payment_status: paymentStatus,
     payment_reference: paymentReference,
+    razorpay_order_id: confirmation.orderId,
     registration_status: registrationStatus,
-    terms_version: String(body.termsVersion || 'hackathon-2026-v2'),
+    terms_version: String(body.termsVersion || 'hackathon-2026-v2').slice(0, 40),
     sheets_synced: false,
     created_at: now,
     updated_at: now,
@@ -254,51 +256,20 @@ export async function handleHackathonRegistration({ body, authHeader, env = proc
 
   if (!insertRes.ok) {
     const errBody = await insertRes.json().catch(() => ({}));
+    console.error('[Teklozy Registration] insert failed after payment', paymentReference, verifiedUser.id, errBody.code, errBody.message);
+    if (errBody.code === '23505') {
+      return { statusCode: 409, body: { ok: false, error: `A registration already exists for this account or payment. Your payment ID is ${paymentReference}; contact the organisers if you were charged twice.` } };
+    }
     return {
-      statusCode: insertRes.status >= 400 ? insertRes.status : 500,
-      body: {
-        ok: false,
-        error: errBody.message || errBody.hint || 'Failed to save hackathon registration to Supabase.',
-        code: errBody.code,
-      },
+      statusCode: 500,
+      body: { ok: false, error: `Your payment was received (payment ID ${paymentReference}) but we could not save the registration. Please retry; if it keeps failing, contact the organisers with this payment ID.` },
     };
   }
 
   const insertedRows = await insertRes.json().catch(() => [dbRow]);
   const saved = Array.isArray(insertedRows) && insertedRows[0] ? insertedRows[0] : dbRow;
 
-  const registrationResponse = {
-    id: saved.registration_id || registrationId || saved.id,
-    dbId: saved.id,
-    eventId: saved.event_id || 'teklozy-hackathon-2026',
-    eventTitle: saved.event_title || 'Teklozy Hackathon 2026',
-    studentId: saved.user_id,
-    fullName: saved.team_leader_name,
-    email: saved.email,
-    phone: saved.phone,
-    college: saved.college,
-    degree: body.degree || 'B.Tech / Undergraduate',
-    branch: saved.leader_department || body.branch || '',
-    currentYear: saved.leader_year || body.currentYear || '',
-    location: 'Chalapathi Institute of Engineering and Technology, Guntur',
-    participationType: 'Team',
-    teamName: saved.team_name,
-    teamSize: saved.team_size,
-    teamMembers: saved.participants || normalizedMembers,
-    preferredDomain: trackDomain,
-    challengeTitle: trackChallenge,
-    technicalSkills: Array.isArray(body.technicalSkills) ? body.technicalSkills : [],
-    experienceLevel: body.experienceLevel || 'Intermediate',
-    githubUrl: saved.leader_github || undefined,
-    linkedinUrl: saved.leader_linkedin || undefined,
-    motivation: `Selected Challenge: ${trackChallenge} (${trackDomain})`,
-    paymentAmount: saved.total_fee,
-    paymentStatus: saved.payment_status,
-    paymentReference: saved.payment_reference || undefined,
-    status: saved.registration_status || registrationStatus,
-    createdAt: saved.created_at,
-    updatedAt: saved.updated_at,
-  };
+  const registrationResponse = toRegistrationResponse(saved, body, normalizedMembers);
 
   // 4. Sync to Google Sheet ("Hackathon - 19-20/2026" -> "Registrations") non-destructively
   let sheetsSync = { synced: false, error: null };
@@ -344,27 +315,13 @@ export async function handleHackathonRegistration({ body, authHeader, env = proc
 }
 
 export async function handleRetryHackathonSheetsSync({ authHeader, env = process.env }) {
-  const { supabaseUrl, anonKey, serviceRoleKey } = getSupabaseConfig(env);
-  const token = (authHeader || '').replace(/^Bearer\s+/i, '').trim();
-  if (!serviceRoleKey && !token) {
-    return { statusCode: 401, body: { ok: false, error: 'Authentication required to sync pending registrations.' } };
-  }
-  if (!serviceRoleKey && token) {
-    const user = await verifySupabaseAccessToken(token, env);
-    if (!user) {
-      return { statusCode: 401, body: { ok: false, error: 'Invalid or expired access token.' } };
-    }
-  }
+  const auth = await requireRole(authHeader, ['management'], env);
+  if (auth.error) return auth.error;
   if (!env.GOOGLE_HACKATHON_SHEET_ID) {
     return { statusCode: 400, body: { ok: false, error: 'GOOGLE_HACKATHON_SHEET_ID is not configured.' } };
   }
-
-  const dbToken = serviceRoleKey || token;
-  const dbHeaders = {
-    apikey: anonKey,
-    Authorization: `Bearer ${dbToken}`,
-    'Content-Type': 'application/json',
-  };
+  const { supabaseUrl } = getSupabaseConfig(env);
+  const dbHeaders = serviceHeaders(env);
 
   const fetchUrl = `${supabaseUrl}/rest/v1/hackathon_registrations?sheets_synced=eq.false&order=created_at.asc`;
   const res = await fetch(fetchUrl, { headers: dbHeaders });
