@@ -123,6 +123,7 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
   const [resumeFileName, setResumeFileName] = useState<string>('');
   const [resumeFileSize, setResumeFileSize] = useState<number>(0);
   const [resumeBase64Url, setResumeBase64Url] = useState<string>('');
+  const [resumeStoragePath, setResumeStoragePath] = useState<string>('');
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [isUploadingFile, setIsUploadingFile] = useState<boolean>(false);
 
@@ -257,6 +258,7 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
       setResumeFileName(uploadResult.fileName);
       setResumeFileSize(uploadResult.fileSize);
       setResumeBase64Url(uploadResult.base64Data || '');
+      setResumeStoragePath(uploadResult.storagePath || '');
     } catch (err: any) {
       setErrorMessage(err.message || 'File upload failed.');
     } finally {
@@ -269,6 +271,7 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
     setResumeFileName('');
     setResumeFileSize(0);
     setResumeBase64Url('');
+    setResumeStoragePath('');
     setUploadProgress(0);
   };
 
@@ -317,6 +320,7 @@ export const ClubApplicationMultiStepModal: React.FC<ClubApplicationMultiStepMod
         resumeFileName,
         resumeFileSize,
         resumeBase64Url,
+        resumeStoragePath: resumeStoragePath || undefined,
         hoursPerWeek,
         preferredDays,
         workModePreference,

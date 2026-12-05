@@ -1,4 +1,5 @@
-export const HACKATHON_TERMS_VERSION = 'hackathon-2026-v2';
+// Must match HACKATHON_TERMS_VERSION in backend/server/hackathonRegisterHandler.js.
+export const HACKATHON_TERMS_VERSION = 'hackathon-2026-v3';
 
 export interface TermsSection {
   id: string;
@@ -33,7 +34,8 @@ export const HACKATHON_TERMS: TermsSection[] = [
       'The leader confirms that teammates agreed to share their name, email, phone number, and college for this event.',
       'The fee is ₹150 per participant, inclusive of all applicable taxes (2 members = ₹300, 3 = ₹450, 4 = ₹600). The leader pays the whole amount in one payment.',
       'Payment is made through Razorpay\'s secure checkout. Card, UPI, and bank details are processed by Razorpay and are never stored by Teklozy.',
-      'Your place is confirmed only after Razorpay payment signature verification succeeds. Saving team details without completing payment does not confirm a place.',
+      'Your place is confirmed only after Teklozy has confirmed the payment with Razorpay and shows your Pass ID. Closing the payment window, a failed payment, or saving team details without paying does not confirm a place.',
+      'If you were charged but did not receive a Pass ID, do not pay again: reopen the hackathon page on the same device, or contact the organisers with your Razorpay payment ID.',
       'Team details can be changed until payment is made. After payment, contact the organisers to request changes.',
     ],
   },

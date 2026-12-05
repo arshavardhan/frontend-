@@ -15,6 +15,17 @@
 --     Waitlisted, Accepted) and Active memberships count; Draft, Rejected and
 --     Withdrawn do not. Enforced transactionally (per-student advisory lock)
 --     on insert and on status changes, for every write path.
+--  6. Legacy Cashfree tables (hackathon_teams, hackathon_participants,
+--     cashfree_*) are no longer used (payments are Razorpay). They allowed
+--     anyone to read team members' names, e-mails and phones, and to insert
+--     rows. All browser access is removed; the data itself is kept.
+--  7. Resume storage: only signed-in students may upload, only into their own
+--     folder (applicants/<user id>/...). Students read their own files;
+--     management and reviewers read all.
+--  8. Club applications are visible to their owner by account id only (not by
+--     a typed e-mail address).
+--  9. The five clubs the site offers exist in public.clubs (applications have
+--     a foreign key to it). Existing club rows are never changed.
 --
 -- Existing data is never modified or deleted. If existing rows already break
 -- rule 3, this migration stops with a message so they can be fixed by hand;
@@ -230,3 +241,67 @@ revoke all on function public.audit_launch_integrity() from public, anon, authen
 revoke all on function public.enforce_club_places() from public, anon, authenticated;
 revoke all on function public.enforce_club_membership_places() from public, anon, authenticated;
 grant execute on function public.audit_launch_integrity() to service_role;
+
+-- 6. Lock down the unused Cashfree-era tables (data kept) ----------------------
+do $$
+declare t text;
+begin
+  foreach t in array array['hackathon_teams', 'hackathon_participants', 'cashfree_orders', 'payment_transactions', 'cashfree_webhook_events'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('alter table public.%I enable row level security', t);
+      execute format('revoke all on public.%I from anon, authenticated', t);
+    end if;
+  end loop;
+end $$;
+drop policy if exists "Allow anonymous creation of hackathon teams" on public.hackathon_teams;
+drop policy if exists "Allow reading confirmed teams" on public.hackathon_teams;
+drop policy if exists "Allow anonymous creation of participants" on public.hackathon_participants;
+drop policy if exists "Allow reading participants" on public.hackathon_participants;
+drop policy if exists "Allow reading cashfree orders" on public.cashfree_orders;
+
+-- 7. Resume storage ------------------------------------------------------------
+drop policy if exists "Applicants can upload resume" on storage.objects;
+create policy "Applicants can upload resume"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'club-resumes'
+    and (storage.foldername(name))[1] = 'applicants'
+    and (storage.foldername(name))[2] = auth.uid()::text
+  );
+
+create or replace function public.is_club_reviewer()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role in ('management', 'teacher'));
+$$;
+revoke all on function public.is_club_reviewer() from public, anon;
+grant execute on function public.is_club_reviewer() to authenticated;
+
+drop policy if exists "Applicants read own resume" on storage.objects;
+create policy "Applicants read own resume"
+  on storage.objects for select
+  to authenticated
+  using (
+    bucket_id = 'club-resumes'
+    and (storage.foldername(name))[1] = 'applicants'
+    and ((storage.foldername(name))[2] = auth.uid()::text or public.is_club_reviewer())
+  );
+
+-- 8. Club applications: owner by account id only -------------------------------
+drop policy if exists "Students can read own club applications" on public.club_applications;
+
+-- 9. The clubs offered on the site ---------------------------------------------
+insert into public.clubs (id, slug, name, tagline, description, category, mission, expected_participation)
+values
+  ('dev-club', 'development-club', 'Development Club', '', 'Web, app and open-source development.', 'Development', 'Build real software together.', 'Weekly sessions'),
+  ('ai-data-club', 'ai-data-science-club', 'Artificial Intelligence & Data Science Club', '', 'Machine learning, generative AI and data.', 'AI & Data', 'Learn and apply AI responsibly.', 'Weekly sessions'),
+  ('design-creative-club', 'design-creative-club', 'Design & Creative Club', '', 'Interface, visual and product design.', 'Design', 'Design useful, delightful products.', 'Weekly sessions'),
+  ('cyber-cloud-club', 'cybersecurity-cloud-club', 'Cybersecurity & Cloud Club', '', 'Security, ethical hacking and cloud.', 'Security & Cloud', 'Build and defend resilient systems.', 'Weekly sessions'),
+  ('innovation-club', 'innovation-entrepreneurship-club', 'Innovation & Entrepreneurship Club', '', 'Turning student ideas into products.', 'Innovation', 'Turn ideas into ventures.', 'Weekly sessions')
+on conflict do nothing;
+

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { confirmRazorpayPayment, hackathonFeePaise } from './razorpayHandler.js';
+import { confirmRazorpayPayment, hackathonFeePaise, recordHackathonPayment } from './razorpayHandler.js';
 import { syncHackathonRegistrationToSheet } from './sheetsHandler.js';
 import {
   getSupabaseConfig,
@@ -16,6 +16,17 @@ function generateRegistrationId() {
   return randomPublicId('TK-EVT-2026-', 8, crypto.randomBytes);
 }
 
+// Must match src/lib/hackathonTerms.ts. The server records the version it
+// knows, not whatever the browser sends.
+export const HACKATHON_TERMS_VERSION = 'hackathon-2026-v3';
+
+const LIMITS = { name: 100, teamName: 60, college: 150, text: 200, url: 300, email: 254 };
+const tooLong = (value, max) => String(value || '').trim().length > max;
+const phoneOk = (value) => {
+  const digits = String(value || '').replace(/\D/g, '');
+  return digits.length >= 10 && digits.length <= 13 && !/[^\d\s+()-]/.test(String(value || ''));
+};
+
 function validateRegistrationPayload(body) {
   const errors = [];
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -24,10 +35,14 @@ function validateRegistrationPayload(body) {
     return ['Invalid request body.'];
   }
   if (!String(body.fullName || '').trim()) errors.push('Team Leader full name is required.');
-  if (!emailRegex.test(String(body.email || '').trim())) errors.push('Valid Team Leader email is required.');
-  if (String(body.phone || '').replace(/\D/g, '').length < 10) errors.push('Valid 10-digit Team Leader phone number is required.');
+  if (!phoneOk(body.phone)) errors.push('Valid 10-digit Team Leader phone number is required.');
   if (!String(body.college || '').trim()) errors.push('Team Leader college name is required.');
   if (!String(body.teamName || '').trim()) errors.push('Team name is required.');
+  if (tooLong(body.fullName, LIMITS.name) || tooLong(body.teamName, LIMITS.teamName) || tooLong(body.college, LIMITS.college)
+    || tooLong(body.branch, LIMITS.text) || tooLong(body.currentYear, 20) || tooLong(body.challengeTitle, LIMITS.text)
+    || tooLong(body.githubUrl, LIMITS.url) || tooLong(body.linkedinUrl, LIMITS.url)) {
+    errors.push('One of the fields is too long.');
+  }
 
   const teamSize = Number(body.teamSize);
   if (!Number.isInteger(teamSize) || teamSize < 2 || teamSize > 4) {
@@ -56,9 +71,13 @@ function validateRegistrationPayload(body) {
     const m = members[i] || {};
     const num = i + 2;
     if (!String(m.name || '').trim()) errors.push(`Member ${num} full name is required.`);
-    if (!emailRegex.test(String(m.email || '').trim())) errors.push(`Member ${num} valid email is required.`);
-    if (String(m.phone || '').replace(/\D/g, '').length < 10) errors.push(`Member ${num} valid 10-digit phone is required.`);
+    if (!emailRegex.test(String(m.email || '').trim()) || tooLong(m.email, LIMITS.email)) errors.push(`Member ${num} valid email is required.`);
+    if (!phoneOk(m.phone)) errors.push(`Member ${num} valid 10-digit phone is required.`);
     if (!String(m.college || '').trim()) errors.push(`Member ${num} college name is required.`);
+    if (tooLong(m.name, LIMITS.name) || tooLong(m.college, LIMITS.college) || tooLong(m.department, LIMITS.text)
+      || tooLong(m.year, 20) || tooLong(m.github, LIMITS.url) || tooLong(m.linkedin, LIMITS.url)) {
+      errors.push(`Member ${num}: one of the fields is too long.`);
+    }
   }
 
   return errors;
@@ -239,7 +258,7 @@ export async function handleHackathonRegistration({ body, authHeader, env = proc
     payment_reference: paymentReference,
     razorpay_order_id: confirmation.orderId,
     registration_status: registrationStatus,
-    terms_version: String(body.termsVersion || 'hackathon-2026-v2').slice(0, 40),
+    terms_version: HACKATHON_TERMS_VERSION,
     sheets_synced: false,
     created_at: now,
     updated_at: now,
@@ -268,17 +287,26 @@ export async function handleHackathonRegistration({ body, authHeader, env = proc
 
   const insertedRows = await insertRes.json().catch(() => [dbRow]);
   const saved = Array.isArray(insertedRows) && insertedRows[0] ? insertedRows[0] : dbRow;
+  await recordHackathonPayment({
+    paymentId: paymentReference,
+    orderId: confirmation.orderId,
+    userId: verifiedUser.id,
+    amountPaise: confirmation.amountPaise,
+    status: 'captured',
+    event: 'register.saved',
+    registrationId: saved.registration_id || registrationId,
+  }, env);
 
   const registrationResponse = toRegistrationResponse(saved, body, normalizedMembers);
 
   // 4. Sync to Google Sheet ("Hackathon - 19-20/2026" -> "Registrations") non-destructively
-  let sheetsSync = { synced: false, error: null };
+  let sheetsSync;
   try {
     if (!env.GOOGLE_HACKATHON_SHEET_ID) {
       throw new Error('GOOGLE_HACKATHON_SHEET_ID is not configured.');
     }
     const sheetRes = await syncHackathonRegistrationToSheet(registrationResponse, env);
-    sheetsSync = { synced: true, error: null, details: sheetRes };
+    sheetsSync = { synced: Boolean(sheetRes), error: null };
 
     await fetch(`${supabaseUrl}/rest/v1/hackathon_registrations?id=eq.${encodeURIComponent(saved.id || registrationId)}`, {
       method: 'PATCH',
@@ -291,7 +319,8 @@ export async function handleHackathonRegistration({ body, authHeader, env = proc
     }).catch(() => undefined);
   } catch (sheetErr) {
     const msg = sheetErr instanceof Error ? sheetErr.message : 'Google Sheets sync failed.';
-    sheetsSync = { synced: false, error: msg };
+    // The sheet error stays on the server (it can contain Google API details).
+    sheetsSync = { synced: false, error: null };
     console.error('[Teklozy Sheets Sync Error]', saved.id, msg);
 
     await fetch(`${supabaseUrl}/rest/v1/hackathon_registrations?id=eq.${encodeURIComponent(saved.id || registrationId)}`, {

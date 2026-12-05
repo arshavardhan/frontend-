@@ -91,8 +91,14 @@ export interface TeamMemberInput {
   email: string;
   phone?: string;
   college?: string;
+  department?: string;
+  year?: string;
+  github?: string;
+  linkedin?: string;
   role?: string;
 }
+
+export type TeamMember = TeamMemberInput;
 
 export interface EventRegistration {
   id: string; // e.g. TK-EVT-2026-10492

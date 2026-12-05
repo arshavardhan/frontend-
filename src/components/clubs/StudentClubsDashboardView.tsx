@@ -13,12 +13,15 @@ import {
   Copy,
 } from 'lucide-react';
 import { ClubApplication, ClubMembership, ClubApplicationStatus } from '../../types/clubs';
+import { CLUB_PLACE_STATUSES, MAX_CLUB_PLACES, countClubPlaces } from '../../lib/clubsService';
 
 interface StudentClubsDashboardViewProps {
   applications: ClubApplication[];
   memberships: ClubMembership[];
   onOpenClub: (slug: string) => void;
   onBrowseClubs: () => void;
+  /** Withdraw an application or leave a club (frees the place). */
+  onWithdraw?: (applicationId: string) => Promise<void>;
 }
 
 export const StudentClubsDashboardView: React.FC<StudentClubsDashboardViewProps> = ({
@@ -26,7 +29,27 @@ export const StudentClubsDashboardView: React.FC<StudentClubsDashboardViewProps>
   memberships,
   onOpenClub,
   onBrowseClubs,
+  onWithdraw,
 }) => {
+  const [withdrawError, setWithdrawError] = useState('');
+  const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
+  const placesUsed = countClubPlaces(applications);
+
+  const handleWithdraw = async (app: ClubApplication) => {
+    if (!onWithdraw) return;
+    const verb = app.status === 'Accepted' ? 'leave' : 'withdraw your application to';
+    if (typeof window !== 'undefined' && !window.confirm(`Are you sure you want to ${verb} ${app.clubName}? This frees one of your two club places and cannot be undone.`)) return;
+    setWithdrawError('');
+    setWithdrawingId(app.id);
+    try {
+      await onWithdraw(app.id);
+      setSelectedApp({ ...app, status: 'Withdrawn' });
+    } catch (err) {
+      setWithdrawError(err instanceof Error ? err.message : 'Could not withdraw the application.');
+    } finally {
+      setWithdrawingId(null);
+    }
+  };
   const [selectedApp, setSelectedApp] = useState<ClubApplication | null>(
     applications[0] || null
   );
@@ -121,6 +144,9 @@ export const StudentClubsDashboardView: React.FC<StudentClubsDashboardViewProps>
           <p className="text-xs sm:text-sm text-slate-500">
             Track admission statuses, reviewer feedback, and verified club memberships.
           </p>
+          <p className="text-xs font-bold text-slate-600 mt-1" data-testid="club-places">
+            Club places used: {placesUsed} of {MAX_CLUB_PLACES} (applications in progress and memberships count; rejected or withdrawn ones do not)
+          </p>
         </div>
         <button
           type="button"
@@ -181,6 +207,25 @@ export const StudentClubsDashboardView: React.FC<StudentClubsDashboardViewProps>
               </div>
               <div>{getStatusBadge(selectedApp.status)}</div>
             </div>
+
+            {onWithdraw && CLUB_PLACE_STATUSES.includes(selectedApp.status) && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+                <span className="text-xs text-slate-600">
+                  {selectedApp.status === 'Accepted' ? 'Leaving the club frees one of your two club places.' : 'Withdrawing frees one of your two club places.'}
+                </span>
+                <button
+                  type="button"
+                  disabled={withdrawingId === selectedApp.id}
+                  onClick={() => handleWithdraw(selectedApp)}
+                  className="rounded-full border border-red-200 bg-white px-4 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-60"
+                >
+                  {withdrawingId === selectedApp.id ? 'Working…' : selectedApp.status === 'Accepted' ? 'Leave club' : 'Withdraw application'}
+                </button>
+              </div>
+            )}
+            {withdrawError && (
+              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700">{withdrawError}</div>
+            )}
 
             {/* If ACCEPTED: Show Official Club Membership Card */}
             {selectedApp.status === 'Accepted' && selectedApp.membershipId ? (

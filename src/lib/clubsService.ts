@@ -644,80 +644,55 @@ export async function submitClubApplication(
   const updated = [application, ...existing];
   saveApplications(updated);
 
-  // Attempt Supabase insert if configured
-  if (isSupabaseConfigured) {
-    try {
-      const session = await getValidSession();
-      const token = session?.access_token || SUPABASE_ANON_KEY;
-      await fetch(`${SUPABASE_URL}/rest/v1/club_applications`, {
-        method: 'POST',
-        headers: {
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          Prefer: 'return=minimal',
-        },
-        body: JSON.stringify({
-          id,
-          club_id: input.clubId,
-          club_name: input.clubName,
-          full_name: input.fullName,
-          email: input.email.toLowerCase(),
-          phone: input.phone,
-          date_of_birth: input.dateOfBirth || null,
-          college: input.college,
-          degree: input.degree,
-          branch: input.branch,
-          current_year: input.currentYear,
-          graduation_year: input.graduationYear,
-          location: input.location,
-          current_course: input.currentCourse,
-          specialization: input.specialization,
-          relevant_coursework: input.relevantCoursework,
-          cgpa_or_percentage: input.cgpaOrPercentage || null,
-          academic_projects_summary: input.academicProjectsSummary,
-          certifications: input.certifications,
-          club_specific_interests: input.clubSpecificInterests,
-          primary_interest: input.primaryInterest,
-          secondary_interests: input.secondaryInterests,
-          reason_for_joining: input.reasonForJoining,
-          learning_goals: input.learningGoals,
-          expected_contributions: input.expectedContributions,
-          skills: input.skills,
-          projects: input.projects,
-          hackathon_experience: input.hackathonExperience,
-          community_experience: input.communityExperience || null,
-          leadership_experience: input.leadershipExperience || null,
-          resume_file_name: input.resumeFileName || null,
-          resume_file_size: input.resumeFileSize || null,
-          resume_storage_path: input.resumeStoragePath || null,
-          hours_per_week: input.hoursPerWeek,
-          preferred_days: input.preferredDays,
-          work_mode_preference: input.workModePreference,
-          willingness_meetings: input.willingnessMeetings,
-          willingness_collaboration: input.willingnessCollaboration,
-          availability_notes: input.availabilityNotes || null,
-          status: 'Submitted',
-          consent_given: input.consentGiven,
-        }),
-      });
-    } catch (err) {
-      console.warn('Supabase application sync error, stored locally:', err);
-    }
-  }
-
-  // Push club application row to Clubs Google Sheet via server-side API
-  if (typeof window !== 'undefined') {
-    fetch('/api/sheets/sync', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'club', payload: application }),
-    }).catch((err) => {
-      console.warn('Google Sheets club sync skipped/failed:', err);
-    });
-  }
-
   return application;
+}
+
+/** Statuses that hold one of a student's two club places (server rule). */
+export const CLUB_PLACE_STATUSES: ClubApplicationStatus[] = ['Submitted', 'Under Review', 'Shortlisted', 'Interview Scheduled', 'Waitlisted', 'Accepted'];
+export const MAX_CLUB_PLACES = 2;
+
+export function countClubPlaces(apps: ClubApplication[]): number {
+  return new Set(apps.filter((a) => CLUB_PLACE_STATUSES.includes(a.status)).map((a) => a.clubId)).size;
+}
+
+/**
+ * The signed-in student's own applications from the server (any device).
+ * Falls back to this browser's copy when offline or not signed in.
+ */
+export async function fetchMyClubApplications(): Promise<ClubApplication[]> {
+  const local = loadApplications();
+  if (typeof window === 'undefined' || !isSupabaseConfigured) return local;
+  const session = await getValidSession();
+  if (!session?.access_token) return local;
+  try {
+    const url = `${SUPABASE_URL}/rest/v1/club_applications?select=*&student_id=eq.${encodeURIComponent(session.user.id)}&order=created_at.desc`;
+    const response = await fetch(url, { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${session.access_token}` } });
+    if (!response.ok) return local;
+    const rows = await response.json();
+    if (!Array.isArray(rows)) return local;
+    const mine = rows.map(mapApplicationRow);
+    saveApplications(mine);
+    return mine;
+  } catch {
+    return local;
+  }
+}
+
+/** Student withdraws an application (or leaves a club); frees the place. */
+export async function withdrawClubApplication(applicationId: string): Promise<void> {
+  if (typeof window === 'undefined' || !isSupabaseConfigured) {
+    throw new Error('This is not available right now. Please try again later.');
+  }
+  const session = await getValidSession();
+  if (!session?.access_token) throw new Error('Please log in again.');
+  const response = await fetch('/api/clubs/status', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+    body: JSON.stringify({ applicationId, status: 'Withdrawn' }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.ok) throw new Error(data.error || 'Could not withdraw the application.');
+  saveApplications(loadApplications().map((a) => (a.id === applicationId ? { ...a, status: 'Withdrawn', updatedAt: new Date().toISOString() } : a)));
 }
 
 export async function getStudentClubApplications(email?: string): Promise<ClubApplication[]> {
@@ -730,6 +705,62 @@ export async function getStudentMemberships(email?: string): Promise<ClubMembers
   const memberships = loadMemberships();
   if (!email) return memberships;
   return memberships.filter((m) => m.studentEmail.toLowerCase() === email.toLowerCase());
+}
+
+// Maps a public.club_applications row to the app's ClubApplication shape.
+function mapApplicationRow(r: any): ClubApplication {
+  return {
+    id: r.id,
+    clubId: r.club_id,
+    clubName: r.club_name,
+    fullName: r.full_name,
+    email: r.email,
+    phone: r.phone,
+    dateOfBirth: r.date_of_birth,
+    college: r.college,
+    degree: r.degree,
+    branch: r.branch,
+    currentYear: r.current_year,
+    graduationYear: r.graduation_year,
+    location: r.location,
+    currentCourse: r.current_course,
+    specialization: r.specialization,
+    relevantCoursework: r.relevant_coursework,
+    cgpaOrPercentage: r.cgpa_or_percentage,
+    academicProjectsSummary: r.academic_projects_summary,
+    certifications: r.certifications,
+    clubSpecificInterests: r.club_specific_interests || [],
+    primaryInterest: r.primary_interest,
+    secondaryInterests: r.secondary_interests || [],
+    reasonForJoining: r.reason_for_joining,
+    learningGoals: r.learning_goals,
+    expectedContributions: r.expected_contributions,
+    skills: r.skills || [],
+    projects: r.projects || [],
+    hackathonExperience: r.hackathon_experience,
+    communityExperience: r.community_experience,
+    leadershipExperience: r.leadership_experience,
+    resumeFileName: r.resume_file_name,
+    resumeFileSize: r.resume_file_size,
+    resumeStoragePath: r.resume_storage_path,
+    hoursPerWeek: r.hours_per_week,
+    preferredDays: r.preferred_days || [],
+    workModePreference: r.work_mode_preference,
+    willingnessMeetings: Boolean(r.willingness_meetings),
+    willingnessCollaboration: Boolean(r.willingness_collaboration),
+    availabilityNotes: r.availability_notes,
+    status: r.status,
+    consentGiven: Boolean(r.consent_given),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    reviewerNotes: r.reviewer_notes || [],
+    membershipId: r.membership_id,
+    membershipIssuedAt: r.membership_issued_at,
+    sheetsSynced: Boolean(r.sheets_synced),
+    sheetsSyncError: r.sheets_sync_error || undefined,
+    sheetsSyncedAt: r.sheets_synced_at || undefined,
+    sheetsWorksheetName: r.sheets_worksheet_name || undefined,
+  };
 }
 
 export async function getAllClubApplications(clubId?: string): Promise<ClubApplication[]> {
@@ -751,58 +782,7 @@ export async function getAllClubApplications(clubId?: string): Promise<ClubAppli
         if (response.ok) {
           const rows = await response.json();
           if (Array.isArray(rows)) {
-            const mapped: ClubApplication[] = rows.map((r: any) => ({
-              id: r.id,
-              clubId: r.club_id,
-              clubName: r.club_name,
-              fullName: r.full_name,
-              email: r.email,
-              phone: r.phone,
-              dateOfBirth: r.date_of_birth,
-              college: r.college,
-              degree: r.degree,
-              branch: r.branch,
-              currentYear: r.current_year,
-              graduationYear: r.graduation_year,
-              location: r.location,
-              currentCourse: r.current_course,
-              specialization: r.specialization,
-              relevantCoursework: r.relevant_coursework,
-              cgpaOrPercentage: r.cgpa_or_percentage,
-              academicProjectsSummary: r.academic_projects_summary,
-              certifications: r.certifications,
-              clubSpecificInterests: r.club_specific_interests || [],
-              primaryInterest: r.primary_interest,
-              secondaryInterests: r.secondary_interests || [],
-              reasonForJoining: r.reason_for_joining,
-              learningGoals: r.learning_goals,
-              expectedContributions: r.expected_contributions,
-              skills: r.skills || [],
-              projects: r.projects || [],
-              hackathonExperience: r.hackathon_experience,
-              communityExperience: r.community_experience,
-              leadershipExperience: r.leadership_experience,
-              resumeFileName: r.resume_file_name,
-              resumeFileSize: r.resume_file_size,
-              resumeStoragePath: r.resume_storage_path,
-              hoursPerWeek: r.hours_per_week,
-              preferredDays: r.preferred_days || [],
-              workModePreference: r.work_mode_preference,
-              willingnessMeetings: Boolean(r.willingness_meetings),
-              willingnessCollaboration: Boolean(r.willingness_collaboration),
-              availabilityNotes: r.availability_notes,
-              status: r.status,
-              consentGiven: Boolean(r.consent_given),
-              createdAt: r.created_at,
-              updatedAt: r.updated_at,
-              reviewerNotes: r.reviewer_notes || [],
-              membershipId: r.membership_id,
-              membershipIssuedAt: r.membership_issued_at,
-              sheetsSynced: Boolean(r.sheets_synced),
-              sheetsSyncError: r.sheets_sync_error || undefined,
-              sheetsSyncedAt: r.sheets_synced_at || undefined,
-              sheetsWorksheetName: r.sheets_worksheet_name || undefined,
-            }));
+            const mapped: ClubApplication[] = rows.map(mapApplicationRow);
             saveApplications(mapped);
             return mapped;
           }
@@ -821,6 +801,32 @@ export async function updateClubApplicationStatus(
   reviewerNoteText?: string,
   reviewerName = 'Admissions Reviewer'
 ): Promise<ClubApplication> {
+  // With a backend, the server decides (reviewer rights, two-place rule) and
+  // the local copy is only updated with what the server saved.
+  if (typeof window !== 'undefined' && isSupabaseConfigured) {
+    const session = await getValidSession();
+    if (!session?.access_token) throw new Error('Please log in again.');
+    const response = await fetch('/api/clubs/status', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ applicationId, status: newStatus }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok || !data.application) {
+      throw new Error(data.error || 'Could not update the application status.');
+    }
+    const saved = data.application as ClubApplication;
+    const cached = loadApplications();
+    const i = cached.findIndex((a) => a.id === applicationId);
+    const merged: ClubApplication = { ...(i >= 0 ? cached[i] : saved), ...saved, reviewerNotes: (i >= 0 ? cached[i].reviewerNotes : saved.reviewerNotes) || [] };
+    if (reviewerNoteText?.trim()) {
+      merged.reviewerNotes = [...merged.reviewerNotes, { id: `note-${Date.now()}`, authorName: reviewerName, note: reviewerNoteText.trim(), createdAt: new Date().toISOString() }];
+    }
+    if (i >= 0) cached[i] = merged; else cached.unshift(merged);
+    saveApplications(cached);
+    return merged;
+  }
+
   const apps = loadApplications();
   const index = apps.findIndex((a) => a.id === applicationId);
   if (index === -1) {
@@ -876,28 +882,6 @@ export async function updateClubApplicationStatus(
 
   apps[index] = updated;
   saveApplications(apps);
-
-  if (typeof window !== 'undefined' && isSupabaseConfigured) {
-    try {
-      const session = await getValidSession();
-      if (session?.access_token) {
-        await fetch('/api/clubs/status', {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${session.access_token}`,
-          },
-          body: JSON.stringify({
-            applicationId,
-            status: newStatus,
-            membershipId,
-          }),
-        });
-      }
-    } catch {
-      // fallback
-    }
-  }
 
   return updated;
 }
@@ -997,7 +981,7 @@ export function filterApplicants(
       const hasSkill = app.skills?.some(
         (s) =>
           s.name.toLowerCase().includes(filters.skillName!.toLowerCase()) &&
-          (!filters.proficiency || filters.proficiency === 'all' || s.proficiency === filters.proficiency)
+          (!filters.proficiency || (filters.proficiency as string) === 'all' || s.proficiency === filters.proficiency)
       );
       if (!hasSkill) return false;
     }

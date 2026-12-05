@@ -30,6 +30,10 @@ const LOCAL_USERS_KEY = 'teklozy_local_users_v1';
 export const AUTH_CHANGE_EVENT = 'teklozy-auth-change';
 
 export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+// The browser-only demo login (accounts kept in localStorage) is for local
+// development without a backend. A production build without Supabase settings
+// must not silently let people "sign up" into this browser.
+const LOCAL_DEMO_AUTH = !isSupabaseConfigured && Boolean(import.meta.env.DEV);
 
 interface LocalUserRecord {
   id: string;
@@ -162,7 +166,8 @@ export async function getValidSession(): Promise<SupabaseSession | null> {
 
 export async function signIn(email: string, password: string, remember = true) {
   const normalizedEmail = email.trim().toLowerCase();
-  if (!isSupabaseConfigured) {
+  if (!isSupabaseConfigured && !LOCAL_DEMO_AUTH) ensureConfigured();
+  if (LOCAL_DEMO_AUTH) {
     const users = getLocalUsers();
     const matched = users.find((u) => u.email === normalizedEmail && u.password === password);
     if (!matched) {
@@ -210,7 +215,8 @@ export async function signUp(input: {
   const role: UserRole = input.role || 'student';
   const teklozyId = generateTeklozyUserId(normalizedEmail);
 
-  if (!isSupabaseConfigured) {
+  if (!isSupabaseConfigured && !LOCAL_DEMO_AUTH) ensureConfigured();
+  if (LOCAL_DEMO_AUTH) {
     const users = getLocalUsers();
     if (users.some((u) => u.email === normalizedEmail)) {
       throw new Error('An account with this email already exists. Please log in instead.');
@@ -258,8 +264,10 @@ export async function signUp(input: {
     password: input.password,
     data: {
       full_name: input.fullName.trim(),
-      role,
-      requested_role: role,
+      // Ignored by the database (every self sign-up is a student); kept for
+      // compatibility with older profile code.
+      role: 'student',
+      requested_role: 'student',
       college: input.college?.trim() || undefined,
       institution_name: input.college?.trim() || undefined,
       phone: input.phone?.trim() || undefined,
@@ -298,11 +306,11 @@ export async function getUserRole(userId: string, accessToken: string): Promise<
       if (rows[0]?.role) return rows[0].role;
     }
   } catch {
-    // fallback to user metadata role
+    // fall through
   }
-  const session = getSession();
-  const metaRole = session?.user?.user_metadata?.role as UserRole | undefined;
-  return metaRole || 'student';
+  // The role comes from public.profiles only: user_metadata can be edited by
+  // the user, so it never grants mentor or management screens.
+  return 'student';
 }
 
 export async function updatePassword(newPassword: string) {

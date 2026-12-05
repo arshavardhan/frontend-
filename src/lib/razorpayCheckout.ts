@@ -5,9 +5,10 @@ export interface RazorpaySuccessResponse {
 }
 
 interface RazorpayCheckoutParams {
-  amountPaise: number;
-  currency?: string;
-  receipt?: string;
+  /** Team size (2–4). The server works out the fee from it. */
+  teamSize: number;
+  /** Supabase access token of the signed-in team leader. */
+  accessToken: string;
   name?: string;
   description?: string;
   prefill?: {
@@ -61,38 +62,36 @@ async function ensureRazorpayScriptLoaded(): Promise<void> {
 }
 
 export async function openRazorpayCheckout(params: RazorpayCheckoutParams): Promise<RazorpaySuccessResponse> {
-  const keyId = (import.meta.env.VITE_RAZORPAY_KEY_ID || '').trim();
-  if (!keyId) {
-    throw new Error('Razorpay Key ID (VITE_RAZORPAY_KEY_ID) is not configured.');
+  if (!params.accessToken) {
+    throw new Error('Please log in before paying.');
   }
 
-  if (!Number.isFinite(params.amountPaise) || params.amountPaise < 100) {
-    throw new Error('Payment amount must be at least ₹1 (100 paise).');
-  }
-
-  await ensureRazorpayScriptLoaded();
-  if (!window.Razorpay) {
-    throw new Error('Razorpay Checkout SDK failed to initialize.');
-  }
-
+  // The server checks the login, that this account has not registered yet and
+  // that registration is open, and decides the amount from the team size.
   const createRes = await fetch('/api/create-order', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      amount: Math.round(params.amountPaise),
-      currency: params.currency || 'INR',
-      receipt: params.receipt,
-      notes: params.notes,
-    }),
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${params.accessToken}` },
+    body: JSON.stringify({ teamSize: params.teamSize }),
   });
 
   const orderData = await createRes.json().catch(() => ({}));
   if (!createRes.ok || !orderData.order_id) {
-    throw new Error(orderData.error || 'Could not initialize Razorpay payment order.');
+    throw new Error(orderData.error || 'Could not start the payment. Please try again.');
+  }
+
+  const keyId = String(orderData.key_id || import.meta.env.VITE_RAZORPAY_KEY_ID || '').trim();
+  if (!keyId) {
+    throw new Error('Online payment is not available right now. Please try again later.');
+  }
+
+  await ensureRazorpayScriptLoaded();
+  if (!window.Razorpay) {
+    throw new Error('Razorpay Checkout could not be loaded. Please check your connection and try again.');
   }
 
   return new Promise<RazorpaySuccessResponse>((resolve, reject) => {
     let settled = false;
+    let lastFailure = '';
     const finishError = (message: string) => {
       if (settled) return;
       settled = true;
@@ -111,44 +110,29 @@ export async function openRazorpayCheckout(params: RazorpayCheckoutParams): Prom
       theme: { color: '#071A30' },
       modal: {
         ondismiss: () => {
-          finishError('Payment cancelled. Complete the Razorpay checkout to confirm your registration.');
+          finishError(lastFailure
+            ? `${lastFailure} Your place is not confirmed.`
+            : 'Payment cancelled. Your place is not confirmed.');
         },
       },
-      handler: async (response: RazorpaySuccessResponse) => {
-        try {
-          const verifyRes = await fetch('/api/verify-payment', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            }),
-          });
-
-          const verifyData = await verifyRes.json().catch(() => ({}));
-          if (!verifyRes.ok || !verifyData.verified) {
-            finishError(verifyData.error || 'Payment signature verification failed. Please contact support.');
-            return;
-          }
-
-          if (!settled) {
-            settled = true;
-            resolve({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            });
-          }
-        } catch (err) {
-          finishError(err instanceof Error ? err.message : 'Unable to verify payment signature.');
-        }
+      // Razorpay's success callback. The payment is confirmed on the server
+      // (/api/hackathon/register) before the place is confirmed.
+      handler: (response: RazorpaySuccessResponse) => {
+        if (settled) return;
+        settled = true;
+        resolve({
+          razorpay_order_id: response.razorpay_order_id,
+          razorpay_payment_id: response.razorpay_payment_id,
+          razorpay_signature: response.razorpay_signature,
+        });
       },
     });
 
+    // Checkout stays open after a failed attempt so the leader can retry with
+    // another method; a later success must still be accepted, so a failure
+    // does not end the flow. It is reported if the leader closes Checkout.
     rzp.on('payment.failed', (failure) => {
-      const desc = failure?.error?.description || failure?.error?.reason || 'Payment failed. Please try again.';
-      finishError(desc);
+      lastFailure = failure?.error?.description || failure?.error?.reason || 'Payment failed.';
     });
 
     rzp.open();

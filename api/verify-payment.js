@@ -16,10 +16,11 @@ export default async function handler(req, res) {
     const result = await handleVerifyRazorpayPayment({ body, env: process.env });
     return res.status(result.statusCode).json(result.body);
   } catch (error) {
+    console.error('[Teklozy API] api/verify-payment.js', error instanceof Error ? error.message : '');
     return res.status(500).json({
       ok: false,
       verified: false,
-      error: error instanceof Error ? error.message : 'Failed to verify Razorpay payment.',
+      error: 'Something went wrong. Please try again.',
     });
   }
 }

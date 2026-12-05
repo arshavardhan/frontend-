@@ -21,9 +21,10 @@ export default async function handler(req, res) {
     });
     return res.status(result.statusCode).json(result.body);
   } catch (error) {
+    console.error('[Teklozy API] api/hackathon/register.js', error instanceof Error ? error.message : '');
     return res.status(500).json({
       ok: false,
-      error: error instanceof Error ? error.message : 'Internal server error during registration.',
+      error: 'Something went wrong. Please try again.',
     });
   }
 }

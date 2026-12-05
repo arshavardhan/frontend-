@@ -57,8 +57,11 @@ export async function uploadResume(
   }
 
   // Generate clean storage file path: applicants/{appId}/{timestamp}_{cleanFilename}
-  const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const storagePath = `applicants/${applicationId}/${Date.now()}_${cleanName}`;
+  const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80);
+  // Resumes live in the applicant's own private folder (storage policy and
+  // /api/clubs/apply both require applicants/<user id>/...).
+  const owner = isSupabaseConfigured ? (await getValidSession())?.user?.id : undefined;
+  const storagePath = `applicants/${owner || applicationId}/${Date.now()}_${cleanName}`;
 
   onProgress?.(20);
 
@@ -76,7 +79,8 @@ export async function uploadResume(
   if (isSupabaseConfigured) {
     try {
       const session = await getValidSession();
-      const token = session?.access_token || SUPABASE_ANON_KEY;
+      if (!session?.access_token) throw new Error('Please log in before uploading your resume.');
+      const token = session.access_token;
 
       const uploadUrl = `${SUPABASE_URL}/storage/v1/object/${RESUME_BUCKET}/${storagePath}`;
       const response = await fetch(uploadUrl, {
@@ -85,7 +89,6 @@ export async function uploadResume(
           apikey: SUPABASE_ANON_KEY,
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/pdf',
-          'x-upsert': 'true',
         },
         body: file,
       });
@@ -99,11 +102,13 @@ export async function uploadResume(
           base64Data,
         };
       }
-      // If bucket does not exist yet on remote, log and fall back to local safe storage
-      console.warn('Storage upload returned non-ok, falling back to local storage buffer:', response.status);
+      console.warn('Resume upload failed:', response.status);
     } catch (err) {
-      console.warn('Supabase storage upload error, continuing with local storage:', err);
+      console.warn('Resume upload error:', err);
     }
+    // With a backend the application must point at a real stored file, so the
+    // student is asked to retry instead of submitting a missing resume.
+    throw new Error('Could not upload your resume. Please check your connection and try again.');
   }
 
   // Local progress completion

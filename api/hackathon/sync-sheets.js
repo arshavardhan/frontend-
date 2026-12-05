@@ -13,9 +13,10 @@ export default async function handler(req, res) {
     });
     return res.status(result.statusCode).json(result.body);
   } catch (error) {
+    console.error('[Teklozy API] api/hackathon/sync-sheets.js', error instanceof Error ? error.message : '');
     return res.status(500).json({
       ok: false,
-      error: error instanceof Error ? error.message : 'Sheets backfill/sync failed.',
+      error: 'Something went wrong. Please try again.',
     });
   }
 }

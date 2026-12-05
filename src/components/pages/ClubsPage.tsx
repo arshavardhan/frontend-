@@ -12,7 +12,11 @@ import {
   loadClubs,
   loadApplications,
   loadMemberships,
+  fetchMyClubApplications,
+  withdrawClubApplication,
+  CLUB_PLACE_STATUSES,
 } from '../../lib/clubsService';
+import { getUserRole, getValidSession } from '../../lib/supabase';
 
 interface ClubsPageProps {
   onNavigateHome: () => void;
@@ -43,14 +47,18 @@ export const ClubsPage: React.FC<ClubsPageProps> = ({
   const [applications, setApplications] = useState<ClubApplication[]>(() => loadApplications());
   const [memberships, setMemberships] = useState<ClubMembership[]>(() => loadMemberships());
   const [isLoading, setIsLoading] = useState(false);
+  const [isReviewer, setIsReviewer] = useState(false);
 
   const refreshData = async () => {
     setIsLoading(true);
     try {
       const clubList = await getClubs();
       setClubs(clubList);
-      setApplications(loadApplications());
+      setApplications(await fetchMyClubApplications());
       setMemberships(loadMemberships());
+      const session = await getValidSession();
+      const role = session ? await getUserRole(session.user.id, session.access_token) : 'student';
+      setIsReviewer(role === 'management' || role === 'teacher');
     } catch {
       // fallback
     } finally {
@@ -74,8 +82,16 @@ export const ClubsPage: React.FC<ClubsPageProps> = ({
   };
 
   const activeClub = clubs.find((c) => c.slug === selectedClubSlug || c.id === selectedClubSlug) || clubs[0];
-  const appliedClubIds = applications.map((a) => a.clubId);
-  const activeAppForClub = applications.find((a) => a.clubId === activeClub?.id);
+  // Only applications that still hold a place block applying again; a
+  // rejected or withdrawn application does not.
+  const activeApplications = applications.filter((a) => CLUB_PLACE_STATUSES.includes(a.status));
+  const appliedClubIds = activeApplications.map((a) => a.clubId);
+  const activeAppForClub = activeApplications.find((a) => a.clubId === activeClub?.id);
+
+  const handleWithdraw = async (applicationId: string) => {
+    await withdrawClubApplication(applicationId);
+    setApplications(await fetchMyClubApplications());
+  };
 
   return (
     <div className="min-h-screen bg-[#F7FAFE] text-slate-900 font-manrope">
@@ -92,6 +108,17 @@ export const ClubsPage: React.FC<ClubsPageProps> = ({
       />
 
       <main className="min-h-[75vh] px-4 sm:px-6 pt-20 sm:pt-[5.5rem] pb-16 max-w-7xl mx-auto">
+        {subView === 'discover' && isReviewer && (
+          <div className="mb-4 flex justify-end">
+            <button
+              onClick={() => setSubView('admin')}
+              className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-[#0088E0] hover:text-[#0088E0]"
+            >
+              Open reviewer portal
+            </button>
+          </div>
+        )}
+
         {subView === 'discover' && (
           <ClubsLandingView
             clubs={clubs}
@@ -128,11 +155,12 @@ export const ClubsPage: React.FC<ClubsPageProps> = ({
               memberships={memberships}
               onOpenClub={(slug) => handleSelectClub(slug)}
               onBrowseClubs={() => setSubView('discover')}
+              onWithdraw={handleWithdraw}
             />
           </div>
         )}
 
-        {subView === 'admin' && (
+        {subView === 'admin' && isReviewer && (
           <div className="space-y-6">
             <button
               onClick={() => setSubView('discover')}

@@ -118,11 +118,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         if (password !== confirmPassword) {
           throw new Error('Passwords do not match. Please re-enter your password.');
         }
+        // Self sign-up always creates a student account. Mentor and
+        // management access is granted by Teklozy staff.
         const { needsEmailConfirmation } = await signUp({
           fullName,
           email,
           password,
-          role,
+          role: 'student',
           college,
           phone,
           remember: rememberMe,
@@ -307,8 +309,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </p>
             </div>
 
-            {/* 3. 3-Way Role Selector: Student / Mentor / Management */}
-            <div className="mb-2.5">
+            {/* 3. 3-Way Role Selector: Student / Mentor / Management (sign-in only) */}
+            {authMode === 'signup' && (
+              <p className="mb-2.5 text-[11px] text-slate-500">
+                New accounts are student accounts. Mentor and management access is set up by the Teklozy team.
+              </p>
+            )}
+            <div className={authMode === 'signup' ? 'hidden' : 'mb-2.5'}>
               <div className="grid grid-cols-3 gap-1 p-1 bg-slate-50 rounded-xl border border-slate-200">
                 <button
                   type="button"

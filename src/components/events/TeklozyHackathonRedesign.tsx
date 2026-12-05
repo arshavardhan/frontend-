@@ -40,7 +40,7 @@ import {
   LogIn,
 } from 'lucide-react';
 import { TeklozyEvent, EventRegistration, TeamMember } from '../../types/events';
-import { checkHackathonRegistrationEligibility, registerForEvent } from '../../lib/eventsService';
+import { checkHackathonRegistrationEligibility, registerForEvent, resumePendingHackathonRegistration } from '../../lib/eventsService';
 import { openRazorpayCheckout } from '../../lib/razorpayCheckout';
 import { getSavedProfile, getValidSession, isSupabaseConfigured } from '../../lib/supabase';
 import { HACKATHON_TERMS, HACKATHON_TERMS_VERSION } from '../../lib/hackathonTerms';
@@ -382,7 +382,7 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
     setReg((prev) => ({
       ...prev,
       name: prev.name || savedProfile.fullName || meta.full_name || '',
-      email: prev.email || session.user.email || '',
+      email: session.user.email || '',
       phone: prev.phone || savedProfile.phone || meta.phone || '',
       college: prev.college || savedProfile.college || meta.college || '',
       department: prev.department || savedProfile.branch || meta.branch || '',
@@ -464,6 +464,32 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
     }
   };
 
+  // Finish a registration that was paid for but not confirmed (tab closed or
+  // connection lost right after paying). Runs once when the page opens.
+  useEffect(() => {
+    let cancelled = false;
+    resumePendingHackathonRegistration()
+      .then((confirmed) => {
+        if (cancelled || !confirmed) return;
+        setConfirmedPassId(confirmed.id);
+        setConfirmedRegistration(confirmed);
+        setRegDone(true);
+        setRegOpen(true);
+        onRegisteredSuccess?.(confirmed);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setStep(2);
+        setRegDone(false);
+        setFormError(err instanceof Error ? err.message : 'We could not confirm your earlier payment yet. Please contact the organisers.');
+        setRegOpen(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Scroll reveal observer
   useEffect(() => {
     const els = Array.from(document.querySelectorAll('.reveal'));
@@ -530,17 +556,20 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
       }));
 
       const session = await getValidSession();
-      if (isSupabaseConfigured && !session?.access_token) {
+      if (!isSupabaseConfigured) {
+        throw new Error('Registration is not available right now. Please try again later.');
+      }
+      if (!session?.access_token) {
         throw new Error('Authentication required. Please log in with Google, GitHub, or email before paying.');
       }
 
-      // Block already-registered accounts/emails BEFORE opening Razorpay Checkout
-      await checkHackathonRegistrationEligibility(reg.email.trim());
+      // Block already-registered accounts BEFORE opening Razorpay Checkout
+      // (the server checks again when it creates the order).
+      await checkHackathonRegistrationEligibility();
 
       const paymentProof = await openRazorpayCheckout({
-        amountPaise: Math.max(100, totalFee * 100),
-        currency: 'INR',
-        receipt: `tk_hack_${Date.now()}`,
+        teamSize: reg.teamSize,
+        accessToken: session?.access_token || '',
         name: 'Teklozy Hackathon 2026',
         description: `${reg.teamName.trim()} (${reg.teamSize} members)`,
         prefill: {
@@ -549,7 +578,7 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
           contact: reg.phone.trim(),
         },
         notes: {
-          team_name: reg.teamName.trim(),
+          team_name: reg.teamName.trim().slice(0, 60),
           track: reg.track,
         },
       });
@@ -578,7 +607,7 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
         motivation: `Selected Challenge: ${reg.problem} (${reg.track})`,
         challengeTitle: reg.problem,
         paymentAmount: totalFee,
-        paymentStatus: 'Paid',
+        paymentStatus: 'Pending', // the server sets Paid only after confirming with Razorpay
         orderId: paymentProof.razorpay_order_id,
         paymentTransactionId: paymentProof.razorpay_payment_id,
         razorpay_order_id: paymentProof.razorpay_order_id,
@@ -586,7 +615,6 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
         razorpay_signature: paymentProof.razorpay_signature,
         termsAccepted,
         termsVersion: HACKATHON_TERMS_VERSION,
-        teamMembersDetailed: detailedMembers,
       });
 
       setConfirmedPassId(regResult.id);
@@ -1314,7 +1342,7 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
           </div>
           <div className="sidebar-note">
             <ShieldCheck size={16} />
-            <span>Dynamic calculation at <span className="tk-price"><span className="rupee">₹</span>150</span> per participant. Secure Cashfree checkout.</span>
+            <span>Dynamic calculation at <span className="tk-price"><span className="rupee">₹</span>150</span> per participant. Secure Razorpay checkout.</span>
           </div>
         </aside>
       </section>
@@ -1429,7 +1457,9 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                             <input
                               type="email"
                               value={reg.email}
-                              onChange={(e) => updateReg('email', e.target.value)}
+                              readOnly
+                              aria-readonly="true"
+                              title="The team leader is the signed-in account. To use another e-mail, sign in with that account."
                               placeholder="leader@college.edu"
                               required
                             />

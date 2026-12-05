@@ -341,7 +341,7 @@ export async function getEventBySlug(slug: string): Promise<TeklozyEvent | null>
   return events.find((e) => e.slug === slug || e.id === slug) || null;
 }
 
-export async function checkHackathonRegistrationEligibility(email: string): Promise<void> {
+export async function checkHackathonRegistrationEligibility(): Promise<void> {
   if (typeof window === 'undefined' || !isSupabaseConfigured) {
     return;
   }
@@ -356,61 +356,163 @@ export async function checkHackathonRegistrationEligibility(email: string): Prom
       'Content-Type': 'application/json',
       Authorization: `Bearer ${session.access_token}`,
     },
-    body: JSON.stringify({
-      checkDuplicateOnly: true,
-      email: email.trim().toLowerCase(),
-    }),
+    body: JSON.stringify({ checkDuplicateOnly: true }),
   });
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.ok) {
-    throw new Error(data.error || 'You already have a hackathon registration for this account or email.');
+    throw new Error(data.error || 'Could not check your registration. Please try again.');
   }
 }
 
-export async function registerForEvent(
-  input: Omit<EventRegistration, 'id' | 'createdAt' | 'updatedAt' | 'status'> & {
-    termsAccepted?: boolean;
-    termsVersion?: string;
-    orderId?: string;
-    razorpay_order_id?: string;
-    razorpay_payment_id?: string;
-    razorpay_signature?: string;
+// ---------------------------------------------------------------------------
+// Paid-but-not-yet-confirmed registrations survive a closed tab or a lost
+// connection: the payment proof and team details are kept in this browser
+// until the server confirms the registration, and are sent again on the next
+// visit. They are removed as soon as the server answers definitively.
+// ---------------------------------------------------------------------------
+const PENDING_HACKATHON_KEY = 'teklozy_pending_hackathon_payment_v1';
+
+type HackathonRegistrationInput = Omit<EventRegistration, 'id' | 'createdAt' | 'updatedAt' | 'status'> & {
+  termsAccepted?: boolean;
+  termsVersion?: string;
+  orderId?: string;
+  razorpay_order_id?: string;
+  razorpay_payment_id?: string;
+  razorpay_signature?: string;
+};
+
+interface PendingHackathonPayment {
+  userId: string;
+  savedAt: string;
+  input: HackathonRegistrationInput;
+}
+
+export function savePendingHackathonPayment(userId: string, input: HackathonRegistrationInput) {
+  if (typeof window === 'undefined') return;
+  try {
+    const entry: PendingHackathonPayment = { userId, savedAt: new Date().toISOString(), input };
+    window.localStorage.setItem(PENDING_HACKATHON_KEY, JSON.stringify(entry));
+  } catch {
+    // storage full or disabled: the server-side ledger still has the payment
   }
-): Promise<EventRegistration> {
-  // For Teklozy Hackathon 2026 in browser with Supabase configured, use the verified server-side endpoint
+}
+
+export function getPendingHackathonPayment(userId: string): PendingHackathonPayment | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(PENDING_HACKATHON_KEY);
+    const entry = raw ? (JSON.parse(raw) as PendingHackathonPayment) : null;
+    return entry && entry.userId === userId && entry.input?.razorpay_payment_id ? entry : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingHackathonPayment() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(PENDING_HACKATHON_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+class RegistrationRequestError extends Error {
+  constructor(message: string, readonly retryable: boolean) {
+    super(message);
+  }
+}
+
+async function submitHackathonRegistration(input: HackathonRegistrationInput, accessToken: string): Promise<EventRegistration> {
+  let lastError: RegistrationRequestError | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 1500 * attempt));
+    let response: Response;
+    try {
+      response = await fetch('/api/hackathon/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify(input),
+      });
+    } catch {
+      lastError = new RegistrationRequestError('We could not reach the server to confirm your registration.', true);
+      continue;
+    }
+    const data = await response.json().catch(() => ({}));
+    if (response.ok && data.ok && data.registration) {
+      return data.registration as EventRegistration;
+    }
+    const retryable = response.status >= 500 || response.status === 429;
+    lastError = new RegistrationRequestError(data.error || 'Could not complete hackathon registration.', retryable);
+    if (!retryable) break;
+  }
+  throw lastError || new RegistrationRequestError('Could not complete hackathon registration.', true);
+}
+
+function rememberConfirmedRegistration(confirmedReg: EventRegistration, eventId: string) {
+  const existing = loadRegistrations().filter((r) => r.id !== confirmedReg.id);
+  saveRegistrations([confirmedReg, ...existing]);
+  const events = loadEvents();
+  const eventIdx = events.findIndex((e) => e.id === eventId);
+  if (eventIdx !== -1) {
+    events[eventIdx].currentRegistrations = (events[eventIdx].currentRegistrations || 0) + 1;
+    saveEvents(events);
+  }
+}
+
+/**
+ * Sends a stored paid registration again (after a closed tab or network
+ * failure). Returns the confirmed registration, null if there is nothing to
+ * resume, or throws with a message that includes the payment ID.
+ */
+export async function resumePendingHackathonRegistration(): Promise<EventRegistration | null> {
+  if (typeof window === 'undefined' || !isSupabaseConfigured) return null;
+  const session = await getValidSession();
+  if (!session?.access_token) return null;
+  const pending = getPendingHackathonPayment(session.user.id);
+  if (!pending) return null;
+  try {
+    const confirmed = await submitHackathonRegistration(pending.input, session.access_token);
+    clearPendingHackathonPayment();
+    rememberConfirmedRegistration(confirmed, pending.input.eventId);
+    return confirmed;
+  } catch (err) {
+    const paymentId = pending.input.razorpay_payment_id;
+    if (err instanceof RegistrationRequestError && !err.retryable) clearPendingHackathonPayment();
+    throw new Error(`${err instanceof Error ? err.message : 'Could not confirm your registration.'} Payment ID: ${paymentId}.`);
+  }
+}
+
+export async function registerForEvent(input: HackathonRegistrationInput): Promise<EventRegistration> {
+  // Teklozy Hackathon 2026: always through the server, which confirms the
+  // payment with Razorpay before saving the registration.
   if (input.eventId === 'teklozy-hackathon-2026' && typeof window !== 'undefined' && isSupabaseConfigured) {
     const session = await getValidSession();
     if (!session?.access_token) {
       throw new Error('Authentication required. Please log in with Google, GitHub, or email before registering.');
     }
 
-    const response = await fetch('/api/hackathon/register', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${session.access_token}`,
-      },
-      body: JSON.stringify(input),
-    });
-
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.ok || !data.registration) {
-      throw new Error(data.error || 'Could not complete hackathon registration. Please try again.');
+    // Keep the paid registration in this browser until the server confirms it.
+    if (input.razorpay_payment_id) savePendingHackathonPayment(session.user.id, input);
+    try {
+      const confirmedReg = await submitHackathonRegistration(input, session.access_token);
+      clearPendingHackathonPayment();
+      rememberConfirmedRegistration(confirmedReg, input.eventId);
+      return confirmedReg;
+    } catch (err) {
+      const paymentId = input.razorpay_payment_id;
+      if (err instanceof RegistrationRequestError && !err.retryable) clearPendingHackathonPayment();
+      const base = err instanceof Error ? err.message : 'Could not complete hackathon registration.';
+      if (!paymentId) throw new Error(base);
+      throw new Error(err instanceof RegistrationRequestError && err.retryable
+        ? `Your payment was received but your registration is not confirmed yet. ${base} Do not pay again: reload this page in a minute and we will finish it automatically. Payment ID: ${paymentId}.`
+        : `${base} Payment ID: ${paymentId}.`);
     }
+  }
 
-    const confirmedReg = data.registration as EventRegistration;
-    const existing = loadRegistrations().filter((r) => r.id !== confirmedReg.id);
-    saveRegistrations([confirmedReg, ...existing]);
-
-    const events = loadEvents();
-    const eventIdx = events.findIndex((e) => e.id === input.eventId);
-    if (eventIdx !== -1) {
-      events[eventIdx].currentRegistrations = (events[eventIdx].currentRegistrations || 0) + 1;
-      saveEvents(events);
-    }
-
-    return confirmedReg;
+  if (input.eventId === 'teklozy-hackathon-2026') {
+    throw new Error('Registration is not available right now. Please try again later.');
   }
 
   const existing = loadRegistrations();
@@ -487,17 +589,6 @@ export async function registerForEvent(
     } catch (err) {
       console.warn('Supabase insert failed, local record preserved:', err);
     }
-  }
-
-  // Push registration row to Hackathon Google Sheet via server-side API
-  if (typeof window !== 'undefined') {
-    fetch('/api/sheets/sync', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'hackathon', payload: registration }),
-    }).catch((err) => {
-      console.warn('Google Sheets hackathon sync skipped/failed:', err);
-    });
   }
 
   return registration;
