@@ -1,4 +1,4 @@
-import { verifyRazorpayOrderAndPayment } from './razorpayHandler.js';
+import { verifyRazorpayOrderAndPayment, FEE_PER_PARTICIPANT_INR } from './razorpayHandler.js';
 import {
   generateRandomCode,
   getProfileRole,
@@ -115,7 +115,7 @@ export async function handleHackathonRegistration({ body, authHeader, env = proc
 
   const leaderEmail = String(verifiedUser.email || body.email).trim().toLowerCase();
   const teamSize = Number(body.teamSize);
-  const totalFee = teamSize * 150;
+  const totalFee = teamSize * FEE_PER_PARTICIPANT_INR;
 
   // 1. Duplicate registration check in Supabase (retry-safe for same Razorpay payment)
   const dupUrl = new URL(`${supabaseUrl}/rest/v1/hackathon_registrations`);

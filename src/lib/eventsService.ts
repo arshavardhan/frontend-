@@ -29,7 +29,7 @@ export const INITIAL_EVENTS: TeklozyEvent[] = [
     rating: 5.0,
     difficulty: 'Moderate Level',
     registrationStatus: 'Open',
-    registrationDeadline: '15 December 2026, 11:59 PM IST',
+    registrationDeadline: '17 December 2026, 11:59 PM IST',
     capacity: 250,
     currentRegistrations: 42,
     isFeatured: true,
@@ -69,7 +69,7 @@ export const INITIAL_EVENTS: TeklozyEvent[] = [
       'Teams must have between 2 to 4 registered participants.',
       'Mandatory attendance at the 12-hour intermediate evaluation milestone (Day 1, 11:30 PM).',
       'Final project code freeze and submission at the 24-hour mark (Day 2, 11:30 AM).',
-      'Registration fee of ₹150 per participant must be confirmed prior to check-in.',
+      'Registration fee of ₹149 per participant (each participant has to pay ₹149) must be confirmed prior to check-in.',
       'Every team member must abide by the Teklozy Community Code of Conduct.',
     ],
     faqs: [
@@ -79,7 +79,7 @@ export const INITIAL_EVENTS: TeklozyEvent[] = [
       },
       {
         question: 'What is the registration fee?',
-        answer: 'The registration fee is ₹150 per participant (2 members = ₹300, 3 members = ₹450, 4 members = ₹600). Every participant receives merchandise and a verified certificate.',
+        answer: 'The registration fee is ₹149 per participant — each participant has to pay ₹149. Every participant receives merchandise and a verified certificate.',
       },
       {
         question: 'Is the hackathon offline or hybrid?',
@@ -146,7 +146,7 @@ export const INITIAL_EVENTS: TeklozyEvent[] = [
         id: 'ann-1',
         date: '15 November 2026',
         title: 'Registrations officially opened for Teklozy Hackathon 2026',
-        content: 'Applications are now open for all student cohorts. Form your teams or sign up individually before the 15 December deadline.',
+        content: 'Applications are now open for all student cohorts. Form your teams or sign up individually before the 17 December deadline.',
         isImportant: true,
       },
       {

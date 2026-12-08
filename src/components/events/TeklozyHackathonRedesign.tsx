@@ -55,12 +55,15 @@ interface TeklozyHackathonRedesignProps {
   onOpenProfile?: () => void;
 }
 
-type InfoTab = 'overview' | 'problems' | 'timeline' | 'submission' | 'prizes' | 'rules' | 'faq';
+// Registration fee and deadline (must match backend/server/razorpayHandler.js).
+const FEE_PER_PARTICIPANT_INR = 149;
+const REGISTRATION_CLOSES_AT = '2026-12-17T23:59:59+05:30';
+
+type InfoTab = 'overview' | 'problems' | 'submission' | 'prizes' | 'rules' | 'faq';
 
 const INFO_TABS: Array<{ id: InfoTab; label: string }> = [
   { id: 'overview', label: 'Overview' },
   { id: 'problems', label: 'Problem Statements' },
-  { id: 'timeline', label: 'Timeline' },
   { id: 'submission', label: 'Submission' },
   { id: 'prizes', label: 'Prizes' },
   { id: 'rules', label: 'Rules' },
@@ -157,50 +160,6 @@ const TRACKS_DATA = [
   },
 ];
 
-const SCHEDULE_DAY1 = [
-  { time: '9:00–10:00 AM', act: 'Registration and breakfast' },
-  { time: '10:00–10:30 AM', act: 'Welcome and opening' },
-  { time: '10:30–11:00 AM', act: 'Challenges, rules, judging and safety briefing' },
-  { time: '11:00–11:30 AM', act: 'Questions and final preparations' },
-  { time: '11:30 AM', act: 'Hackathon begins', isMilestone: true },
-  { time: '11:30 AM–12:30 PM', act: 'Planning and development' },
-  { time: '12:30–12:45 PM', act: 'Optional icebreaker quiz' },
-  { time: '12:45–2:15 PM', act: 'Lunch' },
-  { time: '2:15–2:45 PM', act: 'Development and mentoring' },
-  { time: '2:45–3:00 PM', act: 'Optional draw-and-guess challenge' },
-  { time: '3:00–4:30 PM', act: 'Development' },
-  { time: '4:30–5:00 PM', act: 'Refreshments and optional puzzles' },
-  { time: '5:00–6:30 PM', act: 'Development and progress checks' },
-  { time: '6:30–6:50 PM', act: 'Optional reverse-pitch challenge' },
-  { time: '6:50–8:00 PM', act: 'Development and mentoring' },
-  { time: '8:00–9:30 PM', act: 'Dinner' },
-  { time: '9:30–10:00 PM', act: 'Development and fun-hour preparation' },
-  { time: '10:00–11:00 PM', act: 'Music quiz, team quiz, dumb charades and meme captions' },
-  { time: '11:00 PM onwards', act: 'Development and integration' },
-  { time: '11:30 PM', act: 'Intermediate evaluation after 12 hours (Progress review and mentor feedback; development continues overnight)', isMilestone: true },
-];
-
-const SCHEDULE_DAY2 = [
-  { time: 'Midnight–12:30 AM', act: 'Midnight snacks' },
-  { time: '12:30–2:00 AM', act: 'Development' },
-  { time: '2:00–2:15 AM', act: 'Optional puzzle break' },
-  { time: '2:15–4:00 AM', act: 'Development and testing' },
-  { time: '4:00–4:15 AM', act: 'Optional stretching break' },
-  { time: '4:15–6:00 AM', act: 'Development and integration' },
-  { time: '6:00–7:20 AM', act: 'Breakfast' },
-  { time: '7:20–8:30 AM', act: 'Final mentoring and demo preparation' },
-  { time: '8:30–10:30 AM', act: 'Parallel preliminary judging' },
-  { time: '10:30–11:00 AM', act: 'Finalist announcement and final development' },
-  { time: '11:00–11:30 AM', act: 'Final submissions' },
-  { time: '11:30 AM', act: 'Hackathon ends — Final submission and evaluation after 24 hours', isMilestone: true },
-  { time: '11:30–11:40 AM', act: 'Final presentation setup' },
-  { time: '11:40 AM–12:10 PM', act: 'Four finalist presentations' },
-  { time: '12:10–12:40 PM', act: 'Jury deliberation, awards and closing', isMilestone: true },
-  { time: '12:40–1:40 PM', act: 'Lunch' },
-  { time: '1:40–2:00 PM', act: 'Departure buffer' },
-  { time: '2:00–3:00 PM', act: 'Cleanup and equipment handover' },
-];
-
 const FAQS_DATA = [
   [
     'Who can participate in Teklozy Hackathon 2026?',
@@ -208,7 +167,7 @@ const FAQS_DATA = [
   ],
   [
     'What is the registration fee and how is it calculated?',
-    'The registration fee is strictly ₹150 per participant. It is calculated dynamically: 2 members = ₹300, 3 members = ₹450, and 4 members = ₹600. This covers 24-hour venue access, meals, snacks, high-speed Wi-Fi, mentorship, official certificates, and physical merchandise.',
+    'The registration fee is ₹149 per participant — each participant has to pay ₹149. This covers 24-hour venue access, meals, snacks, high-speed Wi-Fi, mentorship, official certificates, and physical merchandise.',
   ],
   [
     'Is the hackathon online or offline?',
@@ -299,7 +258,6 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
   const [activeTrack, setActiveTrack] = useState<string>('agri');
   const [expandedProblemId, setExpandedProblemId] = useState<string | null>(null);
   const [openFaq, setOpenFaq] = useState<number>(0);
-  const [activeScheduleDay, setActiveScheduleDay] = useState<'day1' | 'day2'>('day1');
   const [dialog, setDialog] = useState<string>('');
   const [formError, setFormError] = useState<string>('');
   const [showMobileStickyBar, setShowMobileStickyBar] = useState<boolean>(false);
@@ -390,7 +348,7 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
     });
   };
 
-  const totalFee = reg.teamSize * 150;
+  const totalFee = reg.teamSize * FEE_PER_PARTICIPANT_INR;
 
   const openRegistration = async (preselectedTrack?: string, preselectedProblem?: string) => {
     setStep(0);
@@ -772,7 +730,7 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                 </div>
                 <div className="tk-overview-stat">
                   <small>TEAM &amp; FEE</small>
-                  <b>2–4 Members · <span className="tk-price"><span className="rupee">₹</span>150</span>/person</b>
+                  <b>2–4 Members · <span className="tk-price"><span className="rupee">₹</span>149</span>/participant</b>
                 </div>
               </div>
 
@@ -951,73 +909,6 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                     </article>
                   );
                 })}
-              </div>
-            </div>
-          )}
-
-          {/* TAB 2: TIMELINE */}
-          {activeTab === 'timeline' && (
-            <div id="panel-timeline" role="tabpanel" aria-labelledby="tab-timeline" className="tk-tab-panel">
-              <div className="section-heading" style={{ marginBottom: '20px' }}>
-                <div>
-                  <div className="eyebrow">
-                    <i></i> COMPLETE 24-HOUR SCHEDULE
-                  </div>
-                  <h2>
-                    From kickoff to podium.<br />
-                    <em>19–20 December 2026.</em>
-                  </h2>
-                </div>
-                <p>
-                  Hackathon begins at 11:30 AM on Day 1. Intermediate evaluation occurs after 12 hours (11:30 PM), and final submission & evaluation takes place after 24 hours (11:30 AM on Day 2).
-                </p>
-              </div>
-
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '20px' }}>
-                <button
-                  className={`pill-button ${activeScheduleDay === 'day1' ? 'dark' : 'outline'}`}
-                  style={{ padding: '10px 20px', fontSize: '13px', color: activeScheduleDay === 'day1' ? '#fff' : '#071A30', background: activeScheduleDay === 'day1' ? '#071A30' : '#FFF8EF', borderColor: '#071A30' }}
-                  onClick={() => setActiveScheduleDay('day1')}
-                >
-                  Day 1 — Saturday, 19 Dec (09:00 AM – Midnight)
-                </button>
-                <button
-                  className={`pill-button ${activeScheduleDay === 'day2' ? 'dark' : 'outline'}`}
-                  style={{ padding: '10px 20px', fontSize: '13px', color: activeScheduleDay === 'day2' ? '#fff' : '#071A30', background: activeScheduleDay === 'day2' ? '#071A30' : '#FFF8EF', borderColor: '#071A30' }}
-                  onClick={() => setActiveScheduleDay('day2')}
-                >
-                  Day 2 — Sunday, 20 Dec (Midnight – 03:00 PM)
-                </button>
-              </div>
-
-              <div style={{ background: '#FFFDF9', border: '1px solid #EADDCF', borderRadius: '16px', overflow: 'hidden' }}>
-                {(activeScheduleDay === 'day1' ? SCHEDULE_DAY1 : SCHEDULE_DAY2).map((item, idx) => (
-                  <div
-                    key={idx}
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      justifyContent: 'space-between',
-                      gap: '8px',
-                      padding: '14px 20px',
-                      borderBottom: '1px solid #f0e9df',
-                      background: item.isMilestone ? '#fff8ed' : 'transparent',
-                      fontWeight: item.isMilestone ? 700 : 500,
-                    }}
-                  >
-                    <span style={{ color: '#071A30', minWidth: '175px', fontFamily: "'DM Sans', sans-serif", fontVariantNumeric: 'tabular-nums', fontSize: '13.5px', fontWeight: 700, letterSpacing: '-0.01em' }}>
-                      {item.time}
-                    </span>
-                    <span style={{ color: item.isMilestone ? '#9d4d32' : '#1F2937', flex: '1 1 260px', fontFamily: "'DM Sans', sans-serif", fontSize: '14px', fontWeight: item.isMilestone ? 700 : 500, lineHeight: 1.5 }}>
-                      {item.act}
-                    </span>
-                    {item.isMilestone && (
-                      <span style={{ color: '#9d4d32', background: '#FAF0E4', border: '1px solid #EADDCF', padding: '2px 10px', borderRadius: '9999px', fontSize: '10.5px', textTransform: 'uppercase', letterSpacing: '0.8px', fontWeight: 800, alignSelf: 'center' }}>
-                        Milestone
-                      </span>
-                    )}
-                  </div>
-                ))}
               </div>
             </div>
           )}
@@ -1343,7 +1234,7 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
           </button>
           <div className="sidebar-stat">
             <span>Registration deadline</span>
-            <b>15 December 2026</b>
+            <b>17 December 2026</b>
           </div>
           <div className="sidebar-stat">
             <span>Event dates</span>
@@ -1363,20 +1254,15 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
           </div>
           <div className="sidebar-stat">
             <span>Entry fee</span>
-            <b><span className="tk-price"><span className="rupee">₹</span>150</span> / participant</b>
+            <b><span className="tk-price"><span className="rupee">₹</span>149</span> / participant</b>
           </div>
           <div className="sidebar-stat">
             <span>Location</span>
             <b style={{ textAlign: 'right' }}>Chalapathi Institute, Guntur</b>
           </div>
-          <div className="sidebar-fee-breakdown">
-            <span>2 members – <b className="tk-price"><span className="rupee">₹</span>300</b></span>
-            <span>3 members – <b className="tk-price"><span className="rupee">₹</span>450</b></span>
-            <span>4 members – <b className="tk-price"><span className="rupee">₹</span>600</b></span>
-          </div>
           <div className="sidebar-note">
             <ShieldCheck size={16} />
-            <span>Dynamic calculation at <span className="tk-price"><span className="rupee">₹</span>150</span> per participant. Secure Razorpay checkout.</span>
+            <span>Each participant has to pay <span className="tk-price"><span className="rupee">₹</span>149</span>. Secure Razorpay checkout.</span>
           </div>
         </aside>
       </section>
@@ -1582,9 +1468,9 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                               value={reg.teamSize}
                               onChange={(e) => updateReg('teamSize', Number(e.target.value))}
                             >
-                              <option value={2}>2 members – ₹300</option>
-                              <option value={3}>3 members – ₹450</option>
-                              <option value={4}>4 members – ₹600</option>
+                              <option value={2}>2 members</option>
+                              <option value={3}>3 members</option>
+                              <option value={4}>4 members</option>
                             </select>
                           </label>
                           <label>
@@ -1687,7 +1573,7 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                           <span className="stage-index">03</span>
                           <div>
                             <h3>Review your registration</h3>
-                            <p>Check your details and confirm the amount before continuing.</p>
+                            <p>Check your details before continuing.</p>
                           </div>
                         </div>
                         <div className="payment-review">
@@ -1714,16 +1600,8 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
 
                           <div className="fee-breakdown">
                             <div>
-                              <span>Registration Fee (<span className="rupee">₹</span>150 × {reg.teamSize})</span>
-                              <b><span className="rupee">₹</span>{totalFee}</b>
-                            </div>
-                            <div>
-                              <span>Venue, Meals & Merchandise</span>
-                              <b>Included (<span className="rupee">₹</span>0)</b>
-                            </div>
-                            <div className="fee-total">
-                              <span>Total payable</span>
-                              <strong><span className="rupee">₹</span>{totalFee}</strong>
+                              <span>Registration Fee</span>
+                              <b><span className="rupee">₹</span>149 per participant</b>
                             </div>
                           </div>
 
@@ -1786,9 +1664,9 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                       <small>19–20 DECEMBER 2026 · OFFLINE</small>
                     </div>
                     <div className="summary-price">
-                      <span>SQUAD REGISTRATION</span>
-                      <strong><span className="rupee">₹</span>{totalFee}</strong>
-                      <small><span className="rupee">₹</span>150 per participant</small>
+                      <span>REGISTRATION FEE</span>
+                      <strong><span className="rupee">₹</span>149</strong>
+                      <small>per participant</small>
                     </div>
                     <div className="summary-includes">
                       <b>Included in your registration</b>
@@ -1847,7 +1725,7 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
                       disabled={isProcessing}
                       onClick={handleCompleteRegistration}
                     >
-                      {isProcessing ? `Processing ₹${totalFee}...` : `Pay ₹${totalFee} & Confirm`} <ArrowUpRight />
+                      {isProcessing ? 'Processing...' : 'Pay & Confirm'} <ArrowUpRight />
                     </button>
                   )}
                 </div>
@@ -2024,7 +1902,7 @@ export const TeklozyHackathonRedesign: React.FC<TeklozyHackathonRedesignProps> =
         <div className="tk-mobile-sticky-info">
           <b><span className="tk-price"><span className="rupee">₹</span>50,000</span> in prizes</b>
           <span>
-            {Math.max(0, Math.floor((new Date('2026-12-19T09:00:00+05:30').getTime() - Date.now()) / 86400000))} days left to register
+            {Math.max(0, Math.ceil((new Date(REGISTRATION_CLOSES_AT).getTime() - Date.now()) / 86400000))} days left to register
           </span>
         </div>
         <button

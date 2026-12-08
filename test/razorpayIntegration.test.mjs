@@ -5,6 +5,9 @@ import {
   createRazorpayOrder,
   handleVerifyRazorpayPayment,
   verifyRazorpayOrderAndPayment,
+  isHackathonRegistrationClosed,
+  computeHackathonFeePaise,
+  FEE_PER_PARTICIPANT_INR,
 } from '../backend/server/razorpayHandler.js';
 import { sanitizeSheetCell } from '../backend/server/sheetsHandler.js';
 import { handleManualSheetsSync } from '../api/sheets/sync.js';
@@ -15,7 +18,7 @@ describe('Razorpay Standard Checkout & Launch Security Integration', () => {
     VITE_SUPABASE_ANON_KEY: 'mock-anon-key',
     RAZORPAY_KEY_ID: 'rzp_test_dummyKey123',
     RAZORPAY_KEY_SECRET: 'dummy_secret_key_for_hmac_tests',
-    HACKATHON_REGISTRATION_CLOSES_AT: '2026-12-15T23:59:59+05:30',
+    HACKATHON_REGISTRATION_CLOSES_AT: '2026-12-17T23:59:59+05:30',
   };
 
   function withMockAuthFetch(userId = 'auth-user-1', profileRole = 'student', fn) {
@@ -60,7 +63,7 @@ describe('Razorpay Standard Checkout & Launch Security Integration', () => {
     });
   });
 
-  it('3. Server computes fee (teamSize * 15000 paise) and ignores spoofed client amount', async () => {
+  it('3. Server computes fee (teamSize * 14900 paise) and ignores spoofed client amount', async () => {
     await withMockAuthFetch('user-99', 'student', async () => {
       let capturedPayload = null;
       const mockClient = {
@@ -85,20 +88,20 @@ describe('Razorpay Standard Checkout & Launch Security Integration', () => {
       assert.equal(res.statusCode, 200);
       assert.equal(res.body.ok, true);
       assert.equal(res.body.order_id, 'order_Test123456');
-      assert.equal(res.body.amount, 45000);
+      assert.equal(res.body.amount, 44700);
       assert.equal(res.body.currency, 'INR');
       assert.equal(capturedPayload.notes.user_id, 'user-99');
       assert.equal(capturedPayload.notes.event_id, 'teklozy-hackathon-2026');
     });
   });
 
-  it('4. Refuses create-order after 15 Dec 2026 registration deadline (400)', async () => {
+  it('4. Refuses create-order after 17 Dec 2026 registration deadline (400)', async () => {
     await withMockAuthFetch('user-1', 'student', async () => {
       const res = await createRazorpayOrder({
         body: { teamSize: 2 },
         authHeader: 'Bearer valid-token',
         env: testEnv,
-        now: new Date('2026-12-16T00:01:00+05:30'),
+        now: new Date('2026-12-18T00:01:00+05:30'),
       });
       assert.equal(res.statusCode, 400);
       assert.match(res.body.error, /closed/i);
@@ -171,7 +174,7 @@ describe('Razorpay Standard Checkout & Launch Security Integration', () => {
       orders: {
         fetch: async () => ({
           id: orderId,
-          amount: 30000,
+          amount: 29800,
           currency: 'INR',
           notes: { user_id: 'user-1', event_id: 'teklozy-hackathon-2026' },
         }),
@@ -194,7 +197,7 @@ describe('Razorpay Standard Checkout & Launch Security Integration', () => {
       razorpayClient: mockClient,
     });
     assert.equal(fullRes.valid, true);
-    assert.equal(capturedAmount, 30000);
+    assert.equal(capturedAmount, 29800);
   });
 
   it('8. Escapes spreadsheet formula injection (=, +, -, @) as plain text', () => {
@@ -217,5 +220,13 @@ describe('Razorpay Standard Checkout & Launch Security Integration', () => {
       });
       assert.equal(student.statusCode, 403);
     });
+  });
+
+  it('10. Default deadline is 17 Dec 2026 11:59 PM IST and fee is ₹149 per participant', () => {
+    assert.equal(isHackathonRegistrationClosed({}, new Date('2026-12-17T23:00:00+05:30')), false);
+    assert.equal(isHackathonRegistrationClosed({}, new Date('2026-12-18T00:00:01+05:30')), true);
+    assert.equal(FEE_PER_PARTICIPANT_INR, 149);
+    assert.equal(computeHackathonFeePaise(2), 29800);
+    assert.equal(computeHackathonFeePaise(4), 59600);
   });
 });

@@ -12,7 +12,7 @@ export const HACKATHON_TERMS: TermsSection[] = [
     heading: '1. The Event',
     points: [
       'Teklozy Hackathon 2026 is a 24-hour, in-person team hackathon on 19–20 December 2026 at Chalapathi Institute of Engineering and Technology, Guntur, Andhra Pradesh.',
-      'Registration closes on 15 December 2026 at 11:59 PM IST.',
+      'Registration closes on 17 December 2026 at 11:59 PM IST.',
     ],
   },
   {
@@ -31,7 +31,7 @@ export const HACKATHON_TERMS: TermsSection[] = [
       'The team leader creates a Teklozy account, registers the whole team, and is the only person who pays. Teammates do not need separate accounts.',
       'Only one registration is allowed per Teklozy account and per email address. Duplicate registrations from the same account or email are not permitted.',
       'The leader confirms that teammates agreed to share their name, email, phone number, and college for this event.',
-      'The fee is ₹150 per participant (2 members = ₹300, 3 = ₹450, 4 = ₹600). The leader pays the whole amount in one payment.',
+      'The fee is ₹149 per participant — each participant has to pay ₹149. The leader pays for the whole team in one payment.',
       'Payment is made through Razorpay\'s secure checkout. Card, UPI, and bank details are processed by Razorpay and are never stored by Teklozy.',
       'Your place is confirmed only after Teklozy confirms the payment directly with Razorpay. If you are charged without receiving a Pass ID, refresh the page or contact teklozy@gmail.com with your Razorpay Payment ID.',
       'Team details can be changed until payment is made. After payment, contact the organisers to request changes.',

@@ -24,10 +24,13 @@ describe('Teklozy Hackathon 2026 Unified Tabs & Updates Quality Gate', () => {
   });
 
   test('3. PROBLEM STATEMENTS TAB: Added after Overview, 3 domain filters, 6 problems, NO owners, View Details functional', () => {
-    const tabs = ['Overview', 'Problem Statements', 'Timeline', 'Submission', 'Prizes', 'Rules', 'FAQ'];
+    const tabs = ['Overview', 'Problem Statements', 'Submission', 'Prizes', 'Rules', 'FAQ'];
     for (const tab of tabs) {
       assert.match(redesignCode, new RegExp(`label:\\s*'${tab}'`));
     }
+    // Timeline section removed from the hackathon page
+    assert.doesNotMatch(redesignCode, /label:\s*'Timeline'/);
+    assert.doesNotMatch(redesignCode, /activeTab === 'timeline'/);
     assert.match(redesignCode, /activeTab === 'problems'/);
 
     // Three domain filters
@@ -62,12 +65,16 @@ describe('Teklozy Hackathon 2026 Unified Tabs & Updates Quality Gate', () => {
     assert.match(cssCode, /\.tk-venue-map-wrap\s*\{[^}]*height:\s*220px/);
   });
 
-  test('4. REGISTRATION PRICING: Single-line ₹ formatting and exact amounts', () => {
+  test('4. REGISTRATION PRICING: ₹149 per participant only, no breakdowns or totals', () => {
     assert.match(cssCode, /\.tk-price\s*\{[^}]*white-space:\s*nowrap/);
-    assert.match(redesignCode, /2 members –/);
-    assert.match(redesignCode, /3 members –/);
-    assert.match(redesignCode, /4 members –/);
-    assert.match(redesignCode, /totalFee\s*=\s*reg\.teamSize\s*\*\s*150/);
+    assert.match(redesignCode, /FEE_PER_PARTICIPANT_INR = 149/);
+    assert.match(redesignCode, /totalFee\s*=\s*reg\.teamSize\s*\*\s*FEE_PER_PARTICIPANT_INR/);
+    assert.match(redesignCode, /each participant has to pay ₹149/);
+    // No team breakdowns, totals or old fee
+    assert.doesNotMatch(redesignCode, /\d members –/);
+    assert.doesNotMatch(redesignCode, /₹\s*(300|450|600)\b|>(300|450|600)</);
+    assert.doesNotMatch(redesignCode, /Total payable|Pay ₹|sidebar-fee-breakdown/);
+    assert.doesNotMatch(redesignCode, /₹<\/span>150|₹150/);
   });
 
   test('5. COLLABORATION SECTION REMOVED: No community-gallery, Ideas are better when shared, or Different minds', () => {
@@ -79,12 +86,11 @@ describe('Teklozy Hackathon 2026 Unified Tabs & Updates Quality Gate', () => {
     assert.doesNotMatch(redesignCode, /gallery-showcase\.jpg/);
   });
 
-  test('6. PRESERVED SECTIONS: Hero, Schedule, Prizes, Venue Map, Registration Modal', () => {
+  test('6. PRESERVED SECTIONS: Hero, Prizes, Venue Map, Registration Modal (Timeline schedule removed)', () => {
     assert.match(redesignCode, /className="tk-hack-hero"/);
     assert.match(redesignCode, /tk-mobile-sticky-bar/);
     assert.match(redesignCode, /tk-hero-prize-pill/);
-    assert.match(redesignCode, /Intermediate evaluation after 12 hours/i);
-    assert.match(redesignCode, /Final submission and evaluation after 24 hours/i);
+    assert.doesNotMatch(redesignCode, /SCHEDULE_DAY1|SCHEDULE_DAY2|COMPLETE 24-HOUR SCHEDULE/);
     assert.match(redesignCode, /25,000/);
     assert.match(redesignCode, /15,000/);
     assert.match(redesignCode, /10,000/);

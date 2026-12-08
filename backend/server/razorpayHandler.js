@@ -3,8 +3,8 @@ import Razorpay from 'razorpay';
 import { verifySupabaseAccessToken } from './supabaseAuth.js';
 
 export const HACKATHON_EVENT_ID = 'teklozy-hackathon-2026';
-export const DEFAULT_REGISTRATION_CLOSES_AT = '2026-12-15T23:59:59+05:30';
-export const FEE_PER_PARTICIPANT_INR = 150;
+export const DEFAULT_REGISTRATION_CLOSES_AT = '2026-12-17T23:59:59+05:30';
+export const FEE_PER_PARTICIPANT_INR = 149;
 
 function getRazorpayCredentials(env = process.env) {
   const keyId = (env.RAZORPAY_KEY_ID || '').trim();
@@ -53,11 +53,11 @@ export async function createRazorpayOrder({
   if (isHackathonRegistrationClosed(env, now)) {
     return {
       statusCode: 400,
-      body: { ok: false, error: 'Hackathon registration closed on 15 December 2026.' },
+      body: { ok: false, error: 'Hackathon registration closed on 17 December 2026.' },
     };
   }
 
-  // Server computes exact fee from validated teamSize (2..4 * ₹150 = 30000..60000 paise)
+  // Server computes exact fee from validated teamSize (2..4 * ₹149 = 29800..59600 paise)
   const teamSize = Number(body?.teamSize);
   const amount = computeHackathonFeePaise(teamSize);
   if (!amount || amount < 100) {
