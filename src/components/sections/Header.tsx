@@ -2,9 +2,12 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Menu, X, User, Ticket, ChevronDown, LogOut } from 'lucide-react';
 import logoPng from '../../assets/images/erasebg-teklozy.webp';
 import { AUTH_CHANGE_EVENT, getCurrentSessionSync, getValidSession, signOut, SupabaseSession } from '../../lib/supabase';
+import { siteNavigate } from '../../lib/siteNavigation';
 
 interface HeaderProps {
+  /** Kept for existing callers. Career Levels and the home sections are reached through siteNavigate. */
   onScrollToLevel: (levelId: number) => void;
+  /** Kept for existing callers; "Success Stories" now lives in the footer. */
   onScrollToAchievements?: () => void;
   onOpenContact: () => void;
   onOpenLogin: () => void;
@@ -12,7 +15,7 @@ interface HeaderProps {
   onOpenTeam?: () => void;
   onOpenEvents?: () => void;
   onOpenClubs?: () => void;
-  activeNav?: 'home' | 'events' | 'clubs' | 'team' | 'opportunities' | 'login' | 'profile' | 'passes';
+  activeNav?: 'home' | 'career-levels' | 'events' | 'clubs' | 'team' | 'opportunities' | 'login' | 'profile' | 'passes';
   forceCapsule?: boolean;
 }
 
@@ -21,8 +24,6 @@ interface HeaderProps {
  * It gains a soft shadow once the page scrolls, so it reads as lifted only when needed.
  */
 export const Header: React.FC<HeaderProps> = ({
-  onScrollToLevel,
-  onScrollToAchievements,
   onOpenContact,
   onOpenLogin,
   onOpenProfile,
@@ -126,18 +127,25 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   const close = () => setMobileMenuOpen(false);
-  const goLevels = () => {
-    onScrollToLevel(1);
+  const goHome = () => {
+    siteNavigate({ view: 'home' });
     close();
   };
-  const goStories = () => {
-    if (onScrollToAchievements) onScrollToAchievements();
-    else onScrollToLevel(7);
+  const goServices = () => {
+    siteNavigate({ view: 'home', section: 'services' });
+    close();
+  };
+  const goHowWeWork = () => {
+    siteNavigate({ view: 'home', section: 'how-we-work' });
+    close();
+  };
+  const goCareerLevels = () => {
+    siteNavigate({ view: 'career-levels' });
     close();
   };
   const goTeam = () => {
     if (onOpenTeam) onOpenTeam();
-    else onScrollToLevel(9);
+    else window.location.hash = '#team';
     close();
   };
   const goEvents = () => {
@@ -150,10 +158,11 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   const links: Array<{ label: string; onClick: () => void; active?: boolean }> = [
+    { label: 'Services', onClick: goServices },
+    { label: 'How we work', onClick: goHowWeWork },
+    { label: 'Career Levels', onClick: goCareerLevels, active: activeNav === 'career-levels' },
     { label: 'Events & Programs', onClick: goEvents, active: activeNav === 'events' },
     { label: 'Clubs', onClick: goClubs, active: activeNav === 'clubs' },
-    { label: 'Career Levels', onClick: goLevels },
-    { label: 'Success Stories', onClick: goStories },
     { label: 'Our Team', onClick: goTeam, active: activeNav === 'team' },
   ];
 
@@ -174,8 +183,8 @@ export const Header: React.FC<HeaderProps> = ({
         >
           <button
             type="button"
-            onClick={goLevels}
-            aria-label="Teklozy, back to top"
+            onClick={goHome}
+            aria-label="Teklozy home"
             className={`flex shrink-0 cursor-pointer select-none items-center gap-2.5 rounded-lg ${focusRing}`}
           >
             <div className="flex h-9 w-9 shrink-0 items-start justify-center overflow-hidden">
@@ -191,14 +200,14 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
           </button>
 
-          <div className="hidden items-center gap-1 text-sm font-medium lg:flex">
+          <div className="hidden items-center gap-0.5 text-sm font-medium lg:flex xl:gap-1">
             {links.map((l) => (
               <button
                 key={l.label}
                 type="button"
                 onClick={l.onClick}
                 aria-current={l.active ? 'page' : undefined}
-                className={`min-h-[40px] cursor-pointer rounded-full px-3.5 transition-colors duration-150 ${focusRing} ${
+                className={`min-h-[40px] cursor-pointer whitespace-nowrap rounded-full px-2.5 transition-colors xl:px-3.5 duration-150 ${focusRing} ${
                   l.active
                     ? 'bg-[#E3F1FB] font-semibold text-[#0B4F85]'
                     : 'text-slate-600 hover:bg-slate-900/5 hover:text-[#10233F]'
@@ -289,7 +298,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onOpenContact}
               className={`hidden min-h-[40px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#10233F] px-5 text-sm font-semibold text-white transition-[background-color,transform] duration-150 ease-out hover:bg-[#1a3558] active:scale-[0.97] sm:inline-flex ${focusRing}`}
             >
-              Contact us
+              Book a call
             </button>
             <button
               ref={toggleRef}
@@ -367,7 +376,7 @@ export const Header: React.FC<HeaderProps> = ({
                   }}
                   className={`min-h-[44px] w-full cursor-pointer rounded-xl bg-[#10233F] text-center font-semibold text-white transition-colors hover:bg-[#1a3558] ${focusRing}`}
                 >
-                  Contact us
+                  Book a call
                 </button>
               </div>
             </div>

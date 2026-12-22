@@ -1,6 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Calendar, ChevronRight, X, Sparkles } from 'lucide-react';
 
+/** The popup hides itself automatically once the event has ended (19–20 Dec 2026, IST). */
+export const HACKATHON_POPUP_ENDS_AT = '2026-12-20T23:59:59+05:30';
+
+export function isHackathonPopupExpired(now: Date = new Date()) {
+  return now.getTime() > new Date(HACKATHON_POPUP_ENDS_AT).getTime();
+}
+
 interface HackathonFloatingNotificationProps {
   onRegister: () => void;
 }
@@ -12,6 +19,7 @@ export const HackathonFloatingNotification: React.FC<HackathonFloatingNotificati
   const [isDismissed, setIsDismissed] = useState(false);
 
   useEffect(() => {
+    if (isHackathonPopupExpired()) return;
     // Pops up on every single page load / reload / refresh
     const timer = setTimeout(() => {
       setIsVisible(true);
@@ -26,7 +34,7 @@ export const HackathonFloatingNotification: React.FC<HackathonFloatingNotificati
     setIsDismissed(true);
   };
 
-  if (isDismissed || !isVisible) return null;
+  if (isDismissed || !isVisible || isHackathonPopupExpired()) return null;
 
   return (
     <div

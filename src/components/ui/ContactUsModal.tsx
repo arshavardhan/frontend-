@@ -18,6 +18,8 @@ interface ContactUsModalProps {
   isOpen: boolean;
   onClose: () => void;
   defaultAudience?: 'student' | 'management';
+  /** Topic to preselect, e.g. from a service button on the home page. Must match an option value. */
+  initialTopic?: string;
 }
 
 interface FormState {
@@ -38,13 +40,14 @@ export const ContactUsModal: React.FC<ContactUsModalProps> = ({
   isOpen,
   onClose,
   defaultAudience = 'student',
+  initialTopic,
 }) => {
-  const initialTopic = 'College Partnership';
+  const defaultTopic = 'College Partnership';
 
   const [formData, setFormData] = useState<FormState>({
     fullName: '',
     email: '',
-    topic: initialTopic,
+    topic: initialTopic || defaultTopic,
     message: '',
   });
 
@@ -53,15 +56,15 @@ export const ContactUsModal: React.FC<ContactUsModalProps> = ({
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
-  // Sync default topic when audience changes or modal opens
+  // Sync default topic when audience changes or modal opens (or preselect the topic passed in)
   useEffect(() => {
     if (isOpen) {
       setFormData((prev) => ({
         ...prev,
-        topic: 'College Partnership',
+        topic: initialTopic || defaultTopic,
       }));
     }
-  }, [isOpen, defaultAudience]);
+  }, [isOpen, defaultAudience, initialTopic]);
 
   // Handle escape key to close modal
   useEffect(() => {
@@ -322,6 +325,9 @@ export const ContactUsModal: React.FC<ContactUsModalProps> = ({
                           : 'border-slate-200 focus:border-[#0088E0] focus:ring-2 focus:ring-[#0088E0]/15'
                       }`}
                     >
+                      <option value="AI as a Service">AI as a Service</option>
+                      <option value="Enterprise product">Enterprise product</option>
+                      <option value="Digital marketing">Digital marketing</option>
                       <option value="College Partnership">College Partnership</option>
                       <option value="Hackathon & Events Inquiry">Hackathon &amp; Events Inquiry</option>
                       <option value="Student Clubs & Chapters">Student Clubs &amp; Chapters</option>
@@ -490,7 +496,7 @@ export const ContactUsModal: React.FC<ContactUsModalProps> = ({
 
             {/* Bottom Footer Note */}
             <div className="pt-4 border-t border-slate-200/80 text-[11px] font-medium text-slate-400">
-              Teklozy • Empowering future-ready engineering careers.
+              Teklozy • AI agents, enterprise products and digital growth.
             </div>
           </div>
 
