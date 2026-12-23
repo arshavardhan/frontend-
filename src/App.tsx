@@ -22,11 +22,11 @@ import {
   readHomeSection,
 } from './lib/siteNavigation';
 
-// Career Levels (the former home page) and its images load only when that view is opened.
+// TekOne (the learning section, the former home page) and its images load only when that view is opened.
 const CareerLevelsPage = lazy(() => import('./components/pages/CareerLevelsPage'));
 
 const HOME_TITLE = 'Teklozy | AI as a Service, Enterprise Products & Digital Marketing';
-const CAREER_LEVELS_TITLE = 'Career Levels | Teklozy';
+const CAREER_LEVELS_TITLE = 'TekOne | Teklozy';
 
 type AppView = 'home' | 'career-levels' | 'login' | 'profile' | 'team' | 'events' | 'clubs' | 'opportunities';
 
@@ -90,7 +90,7 @@ export default function App() {
     setContactTopic(undefined);
   }, []);
 
-  // Page title per view: Career Levels has its own; every other view uses the site title.
+  // Page title per view: TekOne has its own; every other view uses the site title.
   useEffect(() => {
     document.title = currentView === 'career-levels' ? CAREER_LEVELS_TITLE : HOME_TITLE;
   }, [currentView]);
@@ -217,7 +217,7 @@ export default function App() {
     setCurrentView('home');
   };
 
-  /** Opens Career Levels at its hero, or at 'achievements' / 'level-<n>'. */
+  /** Opens TekOne at its hero, or at 'achievements' / 'level-<n>'. */
   const navigateToCareerLevels = (anchor: CareerLevelsAnchor = '') => {
     const hash = careerLevelsHash(anchor);
     if (window.location.hash !== hash) {
@@ -409,7 +409,7 @@ export default function App() {
     );
   }
 
-  // Career Levels: the former home page, loaded on demand
+  // TekOne (formerly Career Levels): the former home page, loaded on demand
   if (currentView === 'career-levels') {
     return (
       <>
@@ -437,7 +437,7 @@ export default function App() {
   return (
     <>
       {/* Brand Intro Preloader with GSAP DrawSVG & Fill Animation */}
-      {isLoading && <TeklozyPreloader onComplete={() => setIsLoading(false)} />}
+      {isLoading && <TeklozyPreloader variant="business" onComplete={() => setIsLoading(false)} />}
 
       <div className="relative min-h-screen bg-[#F8FAFC] text-[#0F172A] selection:bg-[#0088E0] selection:text-white">
         <Header
@@ -445,7 +445,7 @@ export default function App() {
           activeNav="home"
           onScrollToLevel={navigateToLevel}
           onScrollToAchievements={navigateToAchievements}
-          onOpenContact={() => openContact()}
+          onOpenContact={() => openContact('AI as a Service')}
           onOpenLogin={() => navigateToLogin('login')}
           onOpenProfile={(sec) => navigateToProfile(sec)}
           onOpenTeam={navigateToTeam}
@@ -465,7 +465,7 @@ export default function App() {
           onBackToTop={() => window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })}
           onNavigateToLevel={navigateToLevel}
           onOpenLogin={() => navigateToLogin('login')}
-          onOpenContact={() => openContact()}
+          onOpenContact={() => openContact('AI as a Service')}
           onOpenOpportunities={navigateToOpportunities}
           onOpenEvents={navigateToEvents}
           onOpenClubs={navigateToClubs}

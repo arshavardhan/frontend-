@@ -14,7 +14,10 @@ export type SiteNavigationRequest =
 
 export const SITE_NAVIGATE_EVENT = 'teklozy:navigate';
 
-export const CAREER_LEVELS_HASH = '#career-levels';
+/** TekOne (the learning section, formerly "Career Levels"). */
+export const CAREER_LEVELS_HASH = '#tekone';
+/** Old address, still accepted so existing links keep working. */
+export const LEGACY_CAREER_LEVELS_HASH = '#career-levels';
 export const HOME_SECTIONS: HomeSection[] = ['services', 'how-we-work'];
 
 export function siteNavigate(request: SiteNavigationRequest) {
@@ -22,11 +25,12 @@ export function siteNavigate(request: SiteNavigationRequest) {
   window.dispatchEvent(new CustomEvent<SiteNavigationRequest>(SITE_NAVIGATE_EVENT, { detail: request }));
 }
 
-/** Reads '#career-levels' or '#career-levels/<anchor>'. Returns null for other hashes. */
+/** Reads '#tekone' or '#tekone/<anchor>' (and the old '#career-levels' forms). Returns null for other hashes. */
 export function readCareerLevelsAnchor(hash: string, path = ''): CareerLevelsAnchor | null {
-  if (path === '/career-levels' && !hash) return '';
-  if (hash !== CAREER_LEVELS_HASH && !hash.startsWith(`${CAREER_LEVELS_HASH}/`)) return null;
-  const rest = hash.slice(CAREER_LEVELS_HASH.length + 1);
+  if ((path === '/tekone' || path === '/career-levels') && !hash) return '';
+  const base = [CAREER_LEVELS_HASH, LEGACY_CAREER_LEVELS_HASH].find((h) => hash === h || hash.startsWith(`${h}/`));
+  if (!base) return null;
+  const rest = hash.slice(base.length + 1);
   if (rest === 'achievements') return 'achievements';
   if (/^level-\d{1,2}$/.test(rest)) return rest as CareerLevelsAnchor;
   return '';

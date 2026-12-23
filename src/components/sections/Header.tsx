@@ -5,7 +5,7 @@ import { AUTH_CHANGE_EVENT, getCurrentSessionSync, getValidSession, signOut, Sup
 import { siteNavigate } from '../../lib/siteNavigation';
 
 interface HeaderProps {
-  /** Kept for existing callers. Career Levels and the home sections are reached through siteNavigate. */
+  /** Kept for existing callers. TekOne and the home sections are reached through siteNavigate. */
   onScrollToLevel: (levelId: number) => void;
   /** Kept for existing callers; "Success Stories" now lives in the footer. */
   onScrollToAchievements?: () => void;
@@ -160,7 +160,7 @@ export const Header: React.FC<HeaderProps> = ({
   const links: Array<{ label: string; onClick: () => void; active?: boolean }> = [
     { label: 'Services', onClick: goServices },
     { label: 'How we work', onClick: goHowWeWork },
-    { label: 'Career Levels', onClick: goCareerLevels, active: activeNav === 'career-levels' },
+    { label: 'TekOne', onClick: goCareerLevels, active: activeNav === 'career-levels' },
     { label: 'Events & Programs', onClick: goEvents, active: activeNav === 'events' },
     { label: 'Clubs', onClick: goClubs, active: activeNav === 'clubs' },
     { label: 'Our Team', onClick: goTeam, active: activeNav === 'team' },
@@ -172,7 +172,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header
       ref={navWrapRef}
-      className={`fixed inset-x-0 top-0 z-50 border-b bg-[#F7F7F2]/90 font-manrope backdrop-blur-md transition-[border-color,box-shadow] duration-200 ${
+      className={`fixed inset-x-0 top-0 z-50 border-b ${activeNav === 'home' ? 'bg-white/85' : 'bg-[#F7F7F2]/90'} font-manrope backdrop-blur-md transition-[border-color,box-shadow] duration-200 ${
         isScrolled ? 'border-slate-900/10 shadow-[0_8px_24px_-20px_rgba(15,23,42,0.4)]' : 'border-transparent'
       }`}
     >

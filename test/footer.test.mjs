@@ -33,7 +33,7 @@ describe('Teklozy Standard Reference Footer Layout Tests', () => {
     assert.ok(footerContent.includes('>Services<'), 'Must have Services column');
     assert.ok(footerContent.includes('>Learning<'), 'Must have Learning column');
     assert.ok(footerContent.includes('Company'), 'Must have Company column');
-    for (const link of ['AI as a Service', 'Enterprise Products', 'Digital Marketing', 'Career Levels', 'Student Clubs', 'Success Stories', 'Student FAQs', 'Portal Login', 'Career Opportunities', 'Contact Us', '10-Level Journey', 'Production Crucibles', 'Achievements']) {
+    for (const link of ['AI as a Service', 'Enterprise Products', 'Digital Marketing', 'TekOne', 'Student Clubs', 'Success Stories', 'Student FAQs', 'Portal Login', 'Career Opportunities', 'Contact Us', '10-Level Journey', 'Production Crucibles', 'Achievements']) {
       assert.ok(footerContent.includes(link), `Footer must link to ${link}`);
     }
     assert.ok(footerContent.includes('Connect'), 'Must have Connect column');

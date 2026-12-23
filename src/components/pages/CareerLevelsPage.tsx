@@ -24,7 +24,7 @@ interface CareerLevelsPageProps {
 }
 
 /**
- * Career Levels: the former home page, moved here unchanged
+ * TekOne (formerly "Career Levels"): the former home page, moved here unchanged
  * (hero, 10-stage journey, "Ready for level one?", Startup India mark,
  * community stories, gallery and impact numbers).
  *

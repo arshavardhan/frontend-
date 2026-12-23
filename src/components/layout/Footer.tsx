@@ -170,11 +170,11 @@ export const Footer: React.FC<FooterProps> = ({
               </ul>
             </div>
 
-            {/* Column 2: Learning (Career Levels and the student programmes) */}
+            {/* Column 2: Learning (TekOne and the student programmes) */}
             <div className={columnClass}>
               <h4 className={headingClass}>Learning</h4>
               <ul className={listClass}>
-                <li><button type="button" onClick={goCareerLevels} className={linkClass}>Career Levels</button></li>
+                <li><button type="button" onClick={goCareerLevels} className={linkClass}>TekOne</button></li>
                 <li><button type="button" onClick={() => goLevel(1)} className={linkClass}>10-Level Journey</button></li>
                 <li><button type="button" onClick={() => goLevel(6)} className={linkClass}>Production Crucibles</button></li>
                 <li><button type="button" onClick={() => onOpenEvents?.()} className={linkClass}>Events & Programs</button></li>

@@ -4,11 +4,19 @@ import emblemPng from '../../assets/images/teklozy-emblem-intro.webp';
 
 interface TeklozyPreloaderProps {
   onComplete?: () => void;
+  /** 'learning' (TekOne, default) or 'business' (AI-as-a-Service home page). Only the wording changes. */
+  variant?: 'learning' | 'business';
 }
 
 const letters = ['T', 'e', 'k', 'l', 'o', 'z', 'y'];
 
-export const TeklozyPreloader: React.FC<TeklozyPreloaderProps> = ({ onComplete }) => {
+const PRELOADER_COPY = {
+  learning: { tagline: 'Your journey starts here', words: ['Learn', 'Build', 'Grow', 'Get hired'], footer: 'CAREER ECOSYSTEM' },
+  business: { tagline: 'AI as a Service', words: ['AI agents', 'Products', 'Growth'], footer: 'AI AS A SERVICE' },
+};
+
+export const TeklozyPreloader: React.FC<TeklozyPreloaderProps> = ({ onComplete, variant = 'learning' }) => {
+  const copy = PRELOADER_COPY[variant];
   const containerRef = useRef<HTMLDivElement>(null);
   const wordRef = useRef<HTMLDivElement>(null);
   const letterRefs = useRef<(HTMLSpanElement | null)[]>([]);
@@ -126,9 +134,14 @@ export const TeklozyPreloader: React.FC<TeklozyPreloaderProps> = ({ onComplete }
         </div>
 
         <div ref={taglineRef} className="mt-6 flex flex-col items-center gap-2">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.42em] text-[#A7DDF3] sm:text-xs">Your journey starts here</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.42em] text-[#A7DDF3] sm:text-xs">{copy.tagline}</p>
           <p className="text-xs font-medium tracking-[0.16em] text-[#86AFCB]/65 sm:text-sm">
-            Learn <span className="px-1.5 text-[#22C8F5]">·</span> Build <span className="px-1.5 text-[#22C8F5]">·</span> Grow <span className="px-1.5 text-[#22C8F5]">·</span> Get hired
+            {copy.words.map((word, i) => (
+              <React.Fragment key={word}>
+                {i > 0 && <span className="px-1.5 text-[#22C8F5]">·</span>}
+                {word}
+              </React.Fragment>
+            ))}
           </p>
         </div>
       </div>
@@ -137,7 +150,7 @@ export const TeklozyPreloader: React.FC<TeklozyPreloaderProps> = ({ onComplete }
         <div className="mx-auto h-px max-w-56 overflow-hidden bg-white/10">
           <div ref={progressRef} className="h-full w-full bg-gradient-to-r from-[#087CE8] via-[#35D9FF] to-[#087CE8]" />
         </div>
-        <p className="mt-4 text-center text-[9px] font-semibold uppercase tracking-[0.34em] text-[#7BA4C2]/45">TEKLOZY <span className="px-2 text-[#20BFF0]/65">/</span> CAREER ECOSYSTEM</p>
+        <p className="mt-4 text-center text-[9px] font-semibold uppercase tracking-[0.34em] text-[#7BA4C2]/45">TEKLOZY <span className="px-2 text-[#20BFF0]/65">/</span> {copy.footer}</p>
       </div>
     </div>
   );

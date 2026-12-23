@@ -4,57 +4,132 @@
    background #F8FAFC, sky #F4F8FC, border #DCE6F0).
    ========================================================================== */
 
-/* Light sky-blue atmosphere, in the same family as the Career Levels hero */
+/* Light sky-blue atmosphere, in the same family as the TekOne hero */
 .aiaas-hero {
   background:
     radial-gradient(60% 55% at 85% 20%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 70%),
     radial-gradient(45% 40% at 8% 18%, rgba(186, 225, 250, 0.55) 0%, rgba(186, 225, 250, 0) 70%),
     radial-gradient(55% 50% at 70% 95%, rgba(206, 232, 250, 0.6) 0%, rgba(206, 232, 250, 0) 70%),
-    linear-gradient(180deg, #DDEFFC 0%, #EAF5FF 42%, #F4F8FC 78%, #F8FAFC 100%);
+    linear-gradient(180deg, #DDEFFC 0%, #EAF5FF 45%, #F4F8FC 85%, #FFFFFF 100%);
 }
 
-.aiaas-hero::after {
-  /* soft horizon fade into the page */
-  content: '';
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 80px;
-  background: linear-gradient(180deg, rgba(248, 250, 252, 0) 0%, #F8FAFC 100%);
-  pointer-events: none;
+/* Agent console */
+.aiaas-feed-item {
+  animation: aiaas-item-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Hero workflow */
-.aiaas-workflow__fill {
-  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+@keyframes aiaas-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-.aiaas-workflow__node--active {
-  box-shadow: 0 0 0 6px rgba(0, 136, 224, 0.12);
+.aiaas-live-dot {
+  box-shadow: 0 0 0 0 rgba(20, 184, 166, 0.5);
+  animation: aiaas-live 2.4s ease-out infinite;
 }
 
-/* Featured service card: a quiet highlight, no glow */
-.aiaas-featured::before {
-  content: '';
-  position: absolute;
-  right: -120px;
-  top: -120px;
-  width: 320px;
-  height: 320px;
+@keyframes aiaas-live {
+  0% {
+    box-shadow: 0 0 0 0 rgba(20, 184, 166, 0.45);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 7px rgba(20, 184, 166, 0);
+  }
+}
+
+.aiaas-typing span {
+  width: 6px;
+  height: 6px;
   border-radius: 9999px;
-  border: 1px solid rgba(56, 189, 248, 0.25);
+  background: #9fb4c8;
+  animation: aiaas-typing 1.1s ease-in-out infinite;
+}
+
+.aiaas-typing span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.aiaas-typing span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes aiaas-typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: none;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+/* Navy "as a service" band: a quiet grid texture */
+.aiaas-navy::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(70% 70% at 70% 50%, #000 0%, transparent 100%);
   pointer-events: none;
 }
 
-.aiaas-featured::after {
+/* Service stack: dotted links with signals travelling between layers */
+.aiaas-stack-link span {
+  position: relative;
+  width: 2px;
+  height: 100%;
+  background-image: linear-gradient(rgba(125, 211, 252, 0.55) 50%, transparent 50%);
+  background-size: 2px 6px;
+}
+
+.aiaas-stack-link span::after {
   content: '';
   position: absolute;
-  right: -60px;
-  top: -60px;
-  width: 200px;
-  height: 200px;
+  left: -2px;
+  top: 0;
+  width: 6px;
+  height: 6px;
   border-radius: 9999px;
-  border: 1px solid rgba(56, 189, 248, 0.18);
-  pointer-events: none;
+  background: #7dd3fc;
+  box-shadow: 0 0 8px rgba(125, 211, 252, 0.8);
+  animation: aiaas-signal 2.2s linear infinite;
+}
+
+.aiaas-stack-link span:nth-child(2)::after {
+  animation-delay: 0.7s;
+  animation-direction: reverse;
+}
+
+.aiaas-stack-link span:nth-child(3)::after {
+  animation-delay: 1.4s;
+}
+
+@keyframes aiaas-signal {
+  0% {
+    top: 0;
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    top: calc(100% - 6px);
+    opacity: 0;
+  }
 }
 
 /* How we work line */
@@ -62,7 +137,7 @@
   transition: transform 160ms linear;
 }
 
-/* Use-case panel */
+/* Tab panels */
 .aiaas-tabpanel {
   animation: aiaas-panel-in 260ms ease-out both;
 }
@@ -78,31 +153,20 @@
   }
 }
 
-/* Light fade-ins (only once JS has set up the observer) */
-.aiaas-reveal-ready [data-reveal]:not(.is-revealed) {
-  opacity: 0;
-  transform: translateY(14px);
-}
-
-.aiaas-home [data-reveal] {
-  transition:
-    opacity 600ms ease-out,
-    transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .aiaas-workflow__fill,
-  .aiaas-process__fill,
-  .aiaas-home [data-reveal] {
-    transition: none;
-  }
-
-  .aiaas-tabpanel {
+  .aiaas-feed-item,
+  .aiaas-tabpanel,
+  .aiaas-live-dot,
+  .aiaas-typing span,
+  .aiaas-stack-link span::after {
     animation: none;
   }
 
-  .aiaas-reveal-ready [data-reveal]:not(.is-revealed) {
-    opacity: 1;
-    transform: none;
+  .aiaas-stack-link span::after {
+    display: none;
+  }
+
+  .aiaas-process__fill {
+    transition: none;
   }
 }
