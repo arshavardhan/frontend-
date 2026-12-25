@@ -87,18 +87,18 @@ export const Footer: React.FC<FooterProps> = ({
             <p className="mx-auto mt-4 max-w-xl text-[16px] leading-[1.6] text-[#94A3B8] sm:text-[17px]">
               We&rsquo;ll tell you honestly whether AI can fix it.
             </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-7 flex flex-col items-stretch justify-center gap-2.5 sm:mt-8 sm:flex-row sm:items-center sm:gap-3">
               <button
                 type="button"
                 onClick={handleContactClick}
-                className="group aiaas-btn inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-7 font-manrope text-sm font-semibold text-[#0A0D12] hover:bg-[#EBF5FC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16C4F0]"
+                className="group aiaas-btn inline-flex min-h-[48px] w-full sm:w-auto shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-7 font-manrope text-sm font-semibold text-[#0A0D12] hover:bg-[#EBF5FC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16C4F0]"
               >
                 Book a call <ArrowRight className="aiaas-arrow-shift h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={goServices}
-                className="group aiaas-btn inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-6 font-manrope text-sm font-semibold text-white hover:border-white/30 hover:bg-white/[0.09] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16C4F0]"
+                className="group aiaas-btn inline-flex min-h-[48px] w-full sm:w-auto shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-6 font-manrope text-sm font-semibold text-white hover:border-white/30 hover:bg-white/[0.09] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16C4F0]"
               >
                 See live agents
               </button>
@@ -157,7 +157,7 @@ export const Footer: React.FC<FooterProps> = ({
             </div>
           </div>
 
-          <div className="tk-footer-links lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-0">
+          <div className="tk-footer-links lg:col-span-8 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4 lg:gap-0">
             <div className={columnClass}>
               <h4 className={headingClass}>Services</h4>
               <ul className={listClass}>
@@ -231,9 +231,9 @@ export const Footer: React.FC<FooterProps> = ({
         </div>
 
         {/* Monumental Brand Wordmark Close (Flowtrix reference in dark Teklozy theme) */}
-        <div className="relative overflow-hidden py-6 sm:py-8 text-center" aria-hidden="true">
-          <div className="inline-flex items-center justify-center gap-4 sm:gap-6">
-            <svg viewBox="0 0 120 96" className="h-12 w-12 sm:h-20 sm:w-20 lg:h-24 lg:w-24 shrink-0 opacity-90" fill="none">
+        <div className="relative overflow-hidden py-5 sm:py-8 text-center" aria-hidden="true">
+          <div className="inline-flex items-center justify-center gap-2.5 sm:gap-6">
+            <svg viewBox="0 0 120 96" className="h-9 w-9 sm:h-20 sm:w-20 lg:h-24 lg:w-24 shrink-0 opacity-90" fill="none">
               <polygon points="8,10 112,10 96,26 70,26 60,36 50,26 24,26" fill="#0084D4" />
               <polygon points="30,36 54,36 60,42 66,36 90,36 78,48 69,48 69,76 60,86 51,76 51,48 42,48" fill="#16C4F0" />
             </svg>

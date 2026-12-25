@@ -106,8 +106,8 @@
 }
 
 .aiaas-footer-wordmark {
-  font-size: clamp(4.2rem, 15.5vw, 13.5rem);
-  line-height: 0.86;
+  font-size: clamp(2.85rem, 15vw, 13.5rem);
+  line-height: 0.88;
   letter-spacing: -0.045em;
   color: rgba(255, 255, 255, 0.085);
 }
@@ -141,23 +141,60 @@
   background: linear-gradient(90deg, var(--tk-cerulean) 0%, var(--tk-cyan) 100%);
 }
 
-/* Sticky stacking agent cards (webanimationv2.mp4 signature scroll choreography) */
+/* Ensure position: sticky works smoothly on mobile Safari & Chrome */
+html,
+body,
+#root {
+  overflow-x: clip;
+}
+
+/* Sticky stacking agent cards on BOTH mobile and desktop (webanimationv2.mp4) */
 .aiaas-stack-card {
+  position: -webkit-sticky;
+  position: sticky;
+  top: calc(64px + var(--stack-idx, 0) * 12px);
+  z-index: calc(1 + var(--stack-idx, 0));
   box-shadow:
     0 -1px 0 rgba(10, 13, 18, 0.06),
     0 18px 40px -28px rgba(10, 13, 18, 0.18);
   transition: transform 280ms var(--tk-ease-out);
 }
 
-/* Tilted floating preview card inside each sticky band */
+@media (min-width: 1024px) {
+  .aiaas-stack-card {
+    top: calc(76px + var(--stack-idx, 0) * 18px);
+  }
+}
+
+/* Tilted floating preview card inside each sticky band (flat on mobile) */
 .aiaas-tilt-preview {
-  transform: rotate(-1.6deg);
+  transform: none;
   box-shadow:
     0 1px 2px rgba(10, 13, 18, 0.05),
-    0 20px 44px -22px rgba(10, 13, 18, 0.18);
+    0 14px 30px -18px rgba(10, 13, 18, 0.16);
   transition:
     transform 300ms var(--tk-ease-out),
     box-shadow 300ms var(--tk-ease-out);
+}
+
+@media (min-width: 1024px) {
+  .aiaas-tilt-preview {
+    transform: rotate(-1.6deg);
+    box-shadow:
+      0 1px 2px rgba(10, 13, 18, 0.05),
+      0 20px 44px -22px rgba(10, 13, 18, 0.18);
+  }
+}
+
+/* Hide scrollbars on touch-scrollable tab strips */
+.aiaas-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.aiaas-no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -340,6 +377,21 @@
   height: 290px;
   margin: 0 auto;
   transform-style: preserve-3d;
+  transform-origin: center center;
+}
+
+@media (max-width: 639px) {
+  .aiaas-iso-stack {
+    transform: scale(0.76);
+    margin: -34px auto;
+  }
+}
+
+@media (min-width: 480px) and (max-width: 639px) {
+  .aiaas-iso-stack {
+    transform: scale(0.88);
+    margin: -18px auto;
+  }
 }
 
 .aiaas-iso-plate {

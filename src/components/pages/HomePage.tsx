@@ -43,8 +43,8 @@ const focusRing =
 const primaryButton = `group aiaas-btn inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#0A0D12] px-6 font-manrope text-sm font-semibold text-white hover:bg-[#1E2530] ${focusRing}`;
 const secondaryButton = `group aiaas-btn inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#0A0D12]/14 bg-white px-6 font-manrope text-sm font-semibold text-[#0A0D12] hover:border-[#0A0D12]/28 hover:bg-[#FAF9F7] ${focusRing}`;
 const sectionTitle =
-  'font-serif text-[34px] font-medium leading-[1.08] tracking-[-0.025em] text-[#0A0D12] sm:text-[44px] lg:text-[48px]';
-const container = 'mx-auto max-w-7xl px-5 sm:px-8 lg:px-10';
+  'font-serif text-[28px] font-medium leading-[1.12] tracking-[-0.025em] text-[#0A0D12] sm:text-[42px] lg:text-[48px]';
+const container = 'mx-auto max-w-7xl px-4 sm:px-8 lg:px-10';
 
 /** Arrow-key navigation shared by tab lists. */
 function useTabKeys(count: number, select: (i: number) => void, vertical = false) {
@@ -252,24 +252,24 @@ function AgentStage() {
   const visible = agent.feed.slice(0, Math.min(shown, agent.feed.length));
 
   return (
-    <div ref={panelRef} className="aiaas-stage-frame mx-auto max-w-[1120px] rounded-[24px] p-2.5 sm:p-3.5">
+    <div ref={panelRef} className="aiaas-stage-frame mx-auto max-w-[1120px] rounded-[20px] sm:rounded-[24px] p-1.5 sm:p-3.5">
       <div
         data-ui
-        className="aiaas-stage-window relative overflow-hidden rounded-[18px] border border-[#0A0D12]/8 bg-white"
+        className="aiaas-stage-window relative overflow-hidden rounded-[14px] sm:rounded-[18px] border border-[#0A0D12]/8 bg-white"
       >
         <div aria-hidden="true" className="aiaas-crest-edge h-[2px] w-full" />
 
         {/* Window Chrome */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#0A0D12]/8 bg-[#FAF9F7] px-5 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0A0D12]/8 bg-[#FAF9F7] px-4 py-3 sm:px-6 sm:py-3.5">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             <span aria-hidden="true" className="flex gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-[#CBD5E1]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#CBD5E1]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#CBD5E1]" />
             </span>
-            <p className="font-manrope text-[13px] font-semibold text-[#0A0D12]">Teklozy agent workspace</p>
+            <p className="font-manrope text-[12px] sm:text-[13px] font-semibold text-[#0A0D12]">Teklozy agent workspace</p>
           </div>
-          <span className="inline-flex items-center gap-2 rounded-full bg-[#E9F7F1] px-3 py-1 font-manrope text-[12px] font-medium text-[#0B7C57]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E9F7F1] px-2.5 py-0.5 sm:px-3 sm:py-1 font-manrope text-[11px] sm:text-[12px] font-medium text-[#0B7C57]">
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#0D9468]" />
             Running
           </span>
@@ -281,7 +281,7 @@ function AgentStage() {
             role="tablist"
             aria-label="Live agent preview"
             aria-orientation="vertical"
-            className="flex gap-1.5 overflow-x-auto border-b border-[#0A0D12]/8 bg-[#FAF9F7]/70 p-3 lg:flex-col lg:border-b-0 lg:border-r lg:p-4"
+            className="aiaas-no-scrollbar flex snap-x snap-mandatory gap-1.5 overflow-x-auto border-b border-[#0A0D12]/8 bg-[#FAF9F7]/70 p-2.5 sm:p-3 lg:flex-col lg:border-b-0 lg:border-r lg:p-4"
           >
             {CONSOLE_AGENTS.map((a, i) => {
               const selected = i === agentIndex;
@@ -347,19 +347,19 @@ function AgentStage() {
             aria-labelledby={`stage-tab-${agent.id}`}
             className="flex flex-col bg-white"
           >
-            <div className="grid grid-cols-2 gap-3 border-b border-[#0A0D12]/8 bg-[#F3F5F8]/60 p-4 sm:grid-cols-4 sm:p-5">
+            <div className="grid grid-cols-2 gap-2 border-b border-[#0A0D12]/8 bg-[#F3F5F8]/60 p-3 sm:grid-cols-4 sm:gap-3 sm:p-5">
               {agent.stages.map((st) => (
-                <div key={st.label} className="rounded-xl border border-[#0A0D12]/6 bg-white p-3.5">
-                  <span className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${st.chipBg} ${st.chipColor}`}>
-                    <st.Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <div key={st.label} className="rounded-xl border border-[#0A0D12]/6 bg-white p-2.5 sm:p-3.5">
+                  <span className={`inline-flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-lg ${st.chipBg} ${st.chipColor}`}>
+                    <st.Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.75} aria-hidden="true" />
                   </span>
-                  <p className="mt-2.5 font-display text-[14px] font-semibold text-[#0A0D12]">{st.label}</p>
-                  <p className="font-manrope text-[12px] text-[#64748B]">{st.detail}</p>
+                  <p className="mt-2 sm:mt-2.5 font-display text-[13px] sm:text-[14px] font-semibold text-[#0A0D12]">{st.label}</p>
+                  <p className="font-manrope text-[11px] sm:text-[12px] text-[#64748B]">{st.detail}</p>
                 </div>
               ))}
             </div>
 
-            <div className="flex h-[360px] sm:h-[348px] flex-col overflow-hidden p-5 sm:p-6">
+            <div className="flex h-[320px] sm:h-[348px] flex-col overflow-hidden p-4 sm:p-6">
               <div className="mb-3.5 flex shrink-0 flex-wrap items-center justify-between gap-2">
                 <span className="font-display text-[16px] font-semibold text-[#0A0D12]">
                   {agent.name} {agent.headline}
@@ -828,7 +828,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenContact, onOpenCareerL
     <main id="main-content" className="aiaas-home font-editorial text-[#0A0D12]">
       {/* Hero: Stratify-inspired Crisp White + Inline Tilted Crest Badge + Quiet Workflow Flanks */}
       <section aria-labelledby="home-hero-title" className="aiaas-hero overflow-hidden">
-        <div className={`${container} relative pb-16 pt-24 sm:pb-20 sm:pt-28 lg:pb-24 lg:pt-32`}>
+        <div className={`${container} relative pb-12 pt-20 sm:pb-20 sm:pt-28 lg:pb-24 lg:pt-32`}>
           <div className="relative mx-auto max-w-4xl text-center">
             {/* Left subtle workflow node flank (desktop only) */}
             <div
@@ -886,16 +886,16 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenContact, onOpenCareerL
             </p>
             <h1
               id="home-hero-title"
-              className="aiaas-enter aiaas-enter-1 mt-4 font-display text-[40px] font-semibold leading-[1.08] tracking-[-0.03em] text-[#0A0D12] sm:text-[56px] lg:text-[64px]"
+              className="aiaas-enter aiaas-enter-1 mt-3 sm:mt-4 font-display text-[32px] min-[400px]:text-[36px] font-semibold leading-[1.1] tracking-[-0.03em] text-[#0A0D12] sm:text-[56px] lg:text-[64px]"
             >
               <span className="block">AI Agents Built</span>
-              <span className="mt-1 inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:gap-x-4">
+              <span className="mt-1 inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 sm:gap-x-4">
                 <span>For Real</span>
                 <span
                   aria-hidden="true"
-                  className="aiaas-hero-badge inline-flex h-[44px] w-[44px] sm:h-[58px] sm:w-[58px] lg:h-[64px] lg:w-[64px] items-center justify-center rounded-[14px] sm:rounded-[18px] align-middle"
+                  className="aiaas-hero-badge inline-flex h-[34px] w-[34px] min-[400px]:h-[38px] min-[400px]:w-[38px] sm:h-[58px] sm:w-[58px] lg:h-[64px] lg:w-[64px] items-center justify-center rounded-[10px] sm:rounded-[18px] align-middle"
                 >
-                  <svg viewBox="0 0 120 96" className="h-6 w-6 sm:h-8 sm:w-8 lg:h-9 lg:w-9" fill="none">
+                  <svg viewBox="0 0 120 96" className="h-5 w-5 sm:h-8 sm:w-8 lg:h-9 lg:w-9" fill="none">
                     <polygon points="8,10 112,10 96,26 70,26 60,36 50,26 24,26" fill="#FFFFFF" />
                     <polygon points="30,36 54,36 60,42 66,36 90,36 78,48 69,48 69,76 60,86 51,76 51,48 42,48" fill="#BFE8FF" />
                   </svg>
@@ -903,14 +903,14 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenContact, onOpenCareerL
                 <span>Work</span>
               </span>
             </h1>
-            <p className="aiaas-enter aiaas-enter-2 mx-auto mt-5 max-w-[34rem] text-[16px] leading-[1.6] text-[#475569] sm:text-[18px]">
+            <p className="aiaas-enter aiaas-enter-2 mx-auto mt-4 sm:mt-5 max-w-[34rem] text-[15px] leading-[1.6] text-[#475569] sm:text-[18px]">
               Teklozy designs, connects and runs AI agents for your support, sales, documents and operations as one managed service.
             </p>
-            <div className="aiaas-enter aiaas-enter-3 mt-7 flex flex-wrap items-center justify-center gap-3">
+            <div className="aiaas-enter aiaas-enter-3 mt-6 sm:mt-7 flex flex-col items-stretch justify-center gap-2.5 sm:flex-row sm:items-center sm:gap-3">
               <button
                 type="button"
                 onClick={() => onOpenContact(CONTACT_TOPICS.ai)}
-                className={`group aiaas-btn inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#0074D9] px-6 font-manrope text-sm font-semibold text-white shadow-[0_8px_20px_-8px_rgba(0,116,217,0.55)] hover:bg-[#005FB5] ${focusRing}`}
+                className={`group aiaas-btn inline-flex min-h-[48px] w-full sm:w-auto cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#0074D9] px-6 font-manrope text-sm font-semibold text-white shadow-[0_8px_20px_-8px_rgba(0,116,217,0.55)] hover:bg-[#005FB5] ${focusRing}`}
               >
                 Book a discovery call
                 <ArrowRight className="aiaas-arrow-shift h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -918,14 +918,14 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenContact, onOpenCareerL
               <button
                 type="button"
                 onClick={() => siteNavigate({ view: 'home', section: 'services' })}
-                className={`group aiaas-btn inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#0A0D12]/12 bg-white px-6 font-manrope text-sm font-semibold text-[#0A0D12] hover:border-[#0074D9]/40 hover:bg-[#F5F9FF] ${focusRing}`}
+                className={`group aiaas-btn inline-flex min-h-[48px] w-full sm:w-auto cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#0A0D12]/12 bg-white px-6 font-manrope text-sm font-semibold text-[#0A0D12] hover:border-[#0074D9]/40 hover:bg-[#F5F9FF] ${focusRing}`}
               >
                 See live agents
               </button>
             </div>
           </div>
 
-          <div className="aiaas-enter aiaas-enter-4 mx-auto mt-10 flex max-w-4xl flex-wrap items-center justify-center gap-x-8 gap-y-3 border-t border-[#0A0D12]/6 pt-6 font-manrope text-[13px] font-medium text-[#64748B]">
+          <div className="aiaas-enter aiaas-enter-4 mx-auto mt-7 sm:mt-10 flex max-w-4xl flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-[#0A0D12]/6 pt-5 font-manrope text-[12px] font-medium text-[#64748B] sm:gap-x-8 sm:gap-y-3 sm:pt-6 sm:text-[13px]">
             {['Support', 'Sales', 'Documents', 'Knowledge', 'Operations', 'Reporting'].map((cap) => (
               <span key={cap} className="inline-flex items-center gap-2">
                 <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#0084D4]" />
@@ -941,55 +941,57 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenContact, onOpenCareerL
       </section>
 
       {/* Sticky-Stacking Agent Showcase (webanimationv2.mp4 signature scroll choreography) */}
-      <section id="services" aria-labelledby="services-title" className="scroll-mt-20 bg-white py-20 sm:py-24 lg:py-28">
+      <section id="services" aria-labelledby="services-title" className="scroll-mt-20 bg-white py-14 sm:py-24 lg:py-28">
         <div className={container}>
           <Reveal className="mx-auto max-w-2xl text-center">
             <h2 id="services-title" className={sectionTitle}>
               Agents we build and run for you
             </h2>
-            <p className="mt-4 text-[16px] leading-[1.6] text-[#475569] sm:text-[17px]">
+            <p className="mt-3 sm:mt-4 text-[15px] leading-[1.58] text-[#475569] sm:text-[17px]">
               Scroll through each workflow. Every agent handles one clear job, connects to your tools and hands sensitive decisions to your team.
             </p>
           </Reveal>
 
-          <div className="mt-12 space-y-6 pb-8 lg:mt-16">
+          <div className="mt-8 space-y-5 pb-6 sm:mt-12 sm:space-y-6 sm:pb-8 lg:mt-16">
             {STACKED_AGENTS.map((agent, i) => (
               <article
                 key={agent.id}
-                style={{ top: `calc(76px + ${i * 18}px)` }}
-                className={`aiaas-stack-card lg:sticky overflow-hidden rounded-[22px] border border-[#0A0D12]/8 ${agent.bg}`}
+                style={{ '--stack-idx': i } as React.CSSProperties}
+                className={`aiaas-stack-card overflow-hidden rounded-[20px] sm:rounded-[22px] border border-[#0A0D12]/8 ${agent.bg}`}
               >
-                {/* Stacked Deck Header Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#0A0D12]/8 px-6 py-4 sm:px-8">
-                  <div className="flex items-center gap-3">
-                    <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${agent.dot}`} />
-                    <h3 className="font-display text-[18px] font-semibold tracking-[-0.015em] text-[#0A0D12] sm:text-[20px]">
+                {/* Compact Stacked Deck Header Bar (single row on mobile & desktop) */}
+                <div className="flex items-center justify-between gap-3 border-b border-[#0A0D12]/8 px-4 py-3 sm:px-8 sm:py-4">
+                  <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                    <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${agent.dot}`} />
+                    <h3 className="truncate font-display text-[15px] font-semibold tracking-[-0.015em] text-[#0A0D12] sm:text-[20px]">
                       {agent.name}
                     </h3>
-                    <span className="hidden font-manrope text-[12px] font-medium text-[#64748B] sm:inline">
+                    <span className="hidden font-manrope text-[12px] font-medium text-[#64748B] md:inline">
                       {agent.channels}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => onOpenContact(CONTACT_TOPICS.ai)}
-                    className={`group aiaas-btn inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-[8px] bg-[#0A0D12] px-4 font-manrope text-[13px] font-semibold text-white hover:bg-[#1E2530] ${focusRing}`}
+                    aria-label={`Talk through ${agent.name}`}
+                    className={`group aiaas-btn inline-flex min-h-[34px] sm:min-h-[38px] shrink-0 cursor-pointer items-center justify-center gap-1.5 sm:gap-2 rounded-[8px] bg-[#0A0D12] px-3 sm:px-4 font-manrope text-[12px] sm:text-[13px] font-semibold text-white hover:bg-[#1E2530] ${focusRing}`}
                   >
-                    Talk through this workflow
+                    <span className="hidden sm:inline">Talk through this workflow</span>
+                    <span className="sm:hidden">Discuss</span>
                     <ArrowRight className="aiaas-arrow-shift h-3.5 w-3.5 text-[#16C4F0]" strokeWidth={1.75} aria-hidden="true" />
                   </button>
                 </div>
 
-                {/* Two-Column Body + Tilted Floating UI Preview */}
-                <div className="grid grid-cols-1 items-center gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12 lg:p-10">
+                {/* Compact Mobile / Two-Column Desktop Body + Preview */}
+                <div className="grid grid-cols-1 items-center gap-4 p-4 sm:gap-8 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12 lg:p-10">
                   <div>
-                    <p className="font-serif text-[26px] font-medium leading-[1.2] tracking-[-0.02em] text-[#0A0D12] sm:text-[32px]">
+                    <p className="font-serif text-[20px] font-medium leading-[1.24] tracking-[-0.02em] text-[#0A0D12] sm:text-[32px] sm:leading-[1.2]">
                       {agent.summary}
                     </p>
-                    <ul className="mt-6 space-y-2.5">
+                    <ul className="mt-3.5 space-y-2 sm:mt-6 sm:space-y-2.5">
                       {agent.handles.map((h) => (
-                        <li key={h} className="flex items-start gap-2.5 text-[15px] leading-[1.5] text-[#334155]">
-                          <Check className="mt-1 h-4 w-4 shrink-0 text-[#0A0D12]" strokeWidth={2} aria-hidden="true" />
+                        <li key={h} className="flex items-start gap-2 sm:gap-2.5 text-[13.5px] sm:text-[15px] leading-[1.45] sm:leading-[1.5] text-[#334155]">
+                          <Check className="mt-0.5 sm:mt-1 h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-[#0A0D12]" strokeWidth={2} aria-hidden="true" />
                           {h}
                         </li>
                       ))}
@@ -997,7 +999,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenContact, onOpenCareerL
                   </div>
 
                   <div className="lg:px-4">
-                    <div className="aiaas-tilt-preview rounded-2xl border border-[#0A0D12]/8 bg-white p-5 sm:p-6">
+                    <div className="aiaas-tilt-preview rounded-xl sm:rounded-2xl border border-[#0A0D12]/8 bg-white p-3.5 sm:p-6">
                       <agent.Preview />
                     </div>
                   </div>
@@ -1052,7 +1054,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenContact, onOpenCareerL
             Where an agent helps first
           </h2>
           <div className="mt-10">
-            <div role="tablist" aria-label="Industries" className="flex flex-wrap justify-center gap-2 border-b border-[#0A0D12]/10">
+            <div role="tablist" aria-label="Industries" className="aiaas-no-scrollbar flex flex-nowrap justify-start gap-1 overflow-x-auto border-b border-[#0A0D12]/10 sm:flex-wrap sm:justify-center sm:gap-2">
               {INDUSTRIES.map((ind, i) => {
                 const isSelected = i === industryIndex;
                 return (
