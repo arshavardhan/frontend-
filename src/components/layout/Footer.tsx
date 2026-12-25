@@ -22,12 +22,11 @@ interface FooterProps {
 }
 
 /**
- * Standard, Decent Statement Footer Component
- * Matching the reference layout with:
- * - Left Brand Block: Logo, Slogan Statement, "Get In Touch [→]" button, and #StartupIndia badge.
- * - Right Link Columns: Structured with clean vertical borders (| Services | Learning | Company | Connect).
- * - Verified social links with direction arrows kept intact as requested.
- * - Standard bottom legal and copyright bar.
+ * Dark-Themed Flagship Footer
+ * Combines the centered CTA + clean multi-column layout of the first footer
+ * reference (Nexera) with the monumental edge-to-edge brand wordmark & floor
+ * glow of the second footer reference (Flowtrix), translated into Teklozy's
+ * dark midnight obsidian + cerulean/cyan palette.
  */
 export const Footer: React.FC<FooterProps> = ({
   onBackToTop,
@@ -35,7 +34,6 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenTeam,
   onOpenLogin,
   onOpenContact,
-  onNavigateHome,
   onOpenOpportunities,
   onOpenEvents,
   onOpenClubs,
@@ -71,96 +69,95 @@ export const Footer: React.FC<FooterProps> = ({
     else window.location.hash = '#team';
   };
 
-  const linkClass = 'hover:text-sky-300 hover:translate-x-0.5 transition-all duration-200 text-left cursor-pointer';
-  const columnClass = 'sm:border-l sm:border-white/15 sm:pl-6 lg:pl-7 space-y-4';
-  const listClass = 'space-y-2 sm:space-y-2.5 text-[15px] sm:text-[15px] text-slate-300 font-medium';
-  const headingClass = 'text-[11px] font-extrabold uppercase text-sky-300 tracking-[0.16em]';
+  const linkClass =
+    'text-left text-[#94A3B8] transition-colors duration-150 hover:text-white cursor-pointer';
+  const columnClass = 'sm:border-l sm:border-white/10 sm:pl-6 lg:pl-7 space-y-3';
+  const listClass = 'space-y-2.5 text-[14px] font-normal text-[#94A3B8]';
+  const headingClass = 'text-[13px] font-semibold text-white';
 
   return (
-    <footer className="relative overflow-hidden border-t border-white/10 bg-gradient-to-b from-[#102746] via-[#0B1D36] to-[#08172B] text-white font-manrope pt-8 sm:pt-12 pb-4 sm:pb-5 select-none tk-footer">
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent via-[#38BDF8]/80 to-transparent" />
-      {/* Background Watermark */}
-      <div
-        aria-hidden="true"
-        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 select-none pointer-events-none flex items-center justify-center w-full max-w-7xl z-0"
-      >
-        <span className="text-white/[0.035] font-display font-black tracking-tight whitespace-nowrap text-[14vw] leading-none select-none">
-          {brandName}
-        </span>
-      </div>
-
-      <div className="relative z-10 mx-auto max-w-7xl px-6 sm:px-8">
+    <footer className="aiaas-footer-dark relative overflow-hidden border-t border-white/10 text-[#F1F5F9] font-manrope pt-16 sm:pt-20 pb-8 select-none tk-footer">
+      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+        {/* Centered CTA Band (Nexera footer layout in dark theme) */}
         {ctaVariant === 'business' ? (
-          <div className="mb-6 sm:mb-8 rounded-2xl border border-white/10 bg-white/[0.06] px-5 py-5 sm:px-7 sm:py-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div className="max-w-2xl">
-              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">Tell us what slows your team down.</h2>
-              <p className="mt-2 text-sm sm:text-base leading-relaxed text-slate-300">We&rsquo;ll tell you honestly whether AI can fix it.</p>
+          <div className="mx-auto max-w-2xl pb-16 text-center sm:pb-20">
+            <h2 className="font-serif text-[34px] font-medium leading-[1.08] tracking-[-0.025em] text-white sm:text-[46px] lg:text-[52px]">
+              Tell us what slows your team down.
+            </h2>
+            <p className="mx-auto mt-4 max-w-xl text-[16px] leading-[1.6] text-[#94A3B8] sm:text-[17px]">
+              We&rsquo;ll tell you honestly whether AI can fix it.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={handleContactClick}
+                className="group aiaas-btn inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-7 font-manrope text-sm font-semibold text-[#0A0D12] hover:bg-[#EBF5FC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16C4F0]"
+              >
+                Book a call <ArrowRight className="aiaas-arrow-shift h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={goServices}
+                className="group aiaas-btn inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-6 font-manrope text-sm font-semibold text-white hover:border-white/30 hover:bg-white/[0.09] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16C4F0]"
+              >
+                See live agents
+              </button>
             </div>
-            <button type="button" onClick={handleContactClick} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-white px-6 py-3 font-manrope text-sm font-bold text-[#10233F] shadow-lg shadow-sky-950/20 transition-[background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-sky-50 motion-reduce:transform-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300">
-              Book a call <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
           </div>
         ) : (
-          <div className="mb-6 sm:mb-8 rounded-2xl border border-white/10 bg-white/[0.06] px-5 py-4 sm:px-7 sm:py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div className="max-w-2xl">
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-sky-300">Ready to take the next step?</p>
-              <h3 className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-white">Your future starts with one step.</h3>
-              <p className="mt-2 text-sm sm:text-base leading-relaxed text-slate-300">Build skills, gain practical experience and move forward with confidence.</p>
+          <div className="mx-auto max-w-2xl pb-16 text-center sm:pb-20">
+            <h3 className="font-serif text-[34px] font-medium leading-[1.08] tracking-[-0.025em] text-white sm:text-[46px]">
+              Your future starts with one step.
+            </h3>
+            <p className="mx-auto mt-4 max-w-xl text-[16px] leading-[1.6] text-[#94A3B8] sm:text-[17px]">
+              Build skills, gain practical experience and move forward with confidence.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => (onOpenLogin ? onOpenLogin() : onNavigateToLevel?.(1))}
+                className="group aiaas-btn inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0084D4] px-7 text-sm font-semibold text-white hover:bg-[#006CB0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16C4F0]"
+              >
+                Start Your Journey <ArrowRight className="aiaas-arrow-shift h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
             </div>
-            <button type="button" onClick={() => (onOpenLogin ? onOpenLogin() : onNavigateToLevel?.(1))} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#0789D8] px-6 py-3 text-sm font-bold text-white shadow-lg shadow-sky-950/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#159BEA] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300">
-              Start Your Journey <ArrowRight className="h-4 w-4" />
-            </button>
           </div>
         )}
-        {/* Main Grid: Left Brand Block + Right Link Columns with Vertical Dividers */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 pb-6 sm:pb-8 border-b border-white/15">
-          {/* =========================================================================
-              LEFT BLOCK: Logo, Slogan Statement, Get In Touch Button, #StartupIndia
-              ========================================================================= */}
-          <div className="lg:col-span-4 space-y-3 sm:space-y-4 lg:pr-6">
-            {/* Brand Logo & Name */}
-            <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-2xl bg-white/10 border border-white/15 p-1.5 flex items-center justify-center shadow-[0_6px_18px_rgba(15,23,42,0.06)] shrink-0">
-                <img decoding="async"
+
+        {/* Main Grid: Brand Left + 4 Link Columns (Nexera clean structure) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 border-t border-white/10 pt-12 pb-10">
+          <div className="lg:col-span-4 space-y-4 lg:pr-6">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-white/12 bg-white/[0.06] p-1.5">
+                <img
+                  decoding="async"
                   src={logoPng}
                   alt="Teklozy Emblem"
-                  className="w-full h-full object-contain filter drop-shadow-[0_2px_8px_rgba(0,136,224,0.35)]"
+                  className="h-full w-full object-contain"
                 />
               </div>
-              <span className="font-display font-extrabold text-[1.7rem] text-white tracking-tight">
+              <span className="font-display text-xl font-semibold tracking-[-0.015em] text-white">
                 {brandName}
               </span>
             </div>
 
-            {/* Slogan Statement (Matching Reference Layout) */}
-            <p className="font-display font-semibold text-[15px] sm:text-base text-slate-200 leading-relaxed tracking-tight max-w-md">
+            <p className="font-manrope text-[14px] leading-[1.6] text-[#94A3B8] max-w-xs">
               Teklozy builds AI agents, enterprise products and digital growth systems for businesses.
             </p>
 
-            {/* Two-Part "Get In Touch [→]" Button */}
             <div className="pt-1">
               <button
                 type="button"
                 onClick={handleContactClick}
-                className="inline-flex items-center rounded-xl overflow-hidden bg-[#0A1628] hover:bg-[#0088E0] text-white transition-all duration-300 shadow-[0_8px_20px_rgba(10,22,40,0.14)] hover:shadow-[0_10px_24px_rgba(0,136,224,0.2)] hover:-translate-y-0.5 cursor-pointer group"
+                className="group aiaas-btn inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full border border-white/14 bg-white/[0.05] px-5 text-sm font-semibold text-white hover:border-[#16C4F0]/50 hover:bg-white/[0.1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16C4F0]"
               >
-                <span className="px-5 py-2.5 text-xs sm:text-sm font-semibold tracking-wide">
-                  Get In Touch
-                </span>
-                <span className="px-3 py-2.5 bg-white/10 border-l border-white/20 flex items-center justify-center group-hover:bg-white/20 transition-colors">
-                  <div className="w-5 h-5 rounded-full border border-white/70 flex items-center justify-center group-hover:translate-x-0.5 transition-transform">
-                    <ArrowRight className="w-3 h-3 text-white" />
-                  </div>
-                </span>
+                <span>Get In Touch</span>
+                <ArrowRight className="aiaas-arrow-shift h-4 w-4 text-[#16C4F0]" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          {/* =========================================================================
-              RIGHT BLOCK: 4 Columns with Vertical Dividers (| Services | Learning | Company | Connect)
-              ========================================================================= */}
-          <div className="tk-footer-links lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-y-6 lg:gap-0">
-            {/* Column 1: Services */}
+          <div className="tk-footer-links lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-0">
             <div className={columnClass}>
               <h4 className={headingClass}>Services</h4>
               <ul className={listClass}>
@@ -170,7 +167,6 @@ export const Footer: React.FC<FooterProps> = ({
               </ul>
             </div>
 
-            {/* Column 2: Learning (TekOne and the student programmes) */}
             <div className={columnClass}>
               <h4 className={headingClass}>Learning</h4>
               <ul className={listClass}>
@@ -186,7 +182,6 @@ export const Footer: React.FC<FooterProps> = ({
               </ul>
             </div>
 
-            {/* Column 3: Company */}
             <div className={columnClass}>
               <h4 className={headingClass}>Company</h4>
               <ul className={listClass}>
@@ -196,21 +191,16 @@ export const Footer: React.FC<FooterProps> = ({
               </ul>
             </div>
 
-            {/* Column 4: Connect (Social Links with direction arrows preserved) */}
             <div className={columnClass}>
-              <h4 className="text-[11px] font-extrabold uppercase text-sky-300 tracking-[0.16em]">
-                Connect
-              </h4>
-              <ul className="space-y-2 sm:space-y-2.5 text-[15px] sm:text-[15px] text-slate-300 font-medium">
+              <h4 className={headingClass}>Connect</h4>
+              <ul className={listClass}>
                 <li>
                   <a
                     href="mailto:teklozy@gmail.com"
-                    className="hover:text-sky-300 transition-all duration-200 inline-flex items-center gap-1.5 group"
+                    className="group inline-flex items-center gap-1.5 text-[#94A3B8] transition-colors duration-150 hover:text-white"
                   >
                     <span>Email</span>
-                    <span className="text-slate-400 group-hover:text-sky-300 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 text-xs">
-                      ↗
-                    </span>
+                    <span className="text-xs text-[#64748B] group-hover:text-[#16C4F0]">↗</span>
                   </a>
                 </li>
                 <li>
@@ -218,12 +208,10 @@ export const Footer: React.FC<FooterProps> = ({
                     href="https://instagram.com/teklozy"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-sky-300 transition-all duration-200 inline-flex items-center gap-1.5 group"
+                    className="group inline-flex items-center gap-1.5 text-[#94A3B8] transition-colors duration-150 hover:text-white"
                   >
                     <span>Instagram</span>
-                    <span className="text-slate-400 group-hover:text-sky-300 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 text-xs">
-                      ↗
-                    </span>
+                    <span className="text-xs text-[#64748B] group-hover:text-[#16C4F0]">↗</span>
                   </a>
                 </li>
                 <li>
@@ -231,12 +219,10 @@ export const Footer: React.FC<FooterProps> = ({
                     href="https://www.linkedin.com/company/teklozyofficial/home/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-sky-300 transition-all duration-200 inline-flex items-center gap-1.5 group"
+                    className="group inline-flex items-center gap-1.5 text-[#94A3B8] transition-colors duration-150 hover:text-white"
                   >
                     <span>LinkedIn</span>
-                    <span className="text-slate-400 group-hover:text-sky-300 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 text-xs">
-                      ↗
-                    </span>
+                    <span className="text-xs text-[#64748B] group-hover:text-[#16C4F0]">↗</span>
                   </a>
                 </li>
               </ul>
@@ -244,16 +230,30 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
         </div>
 
-        <div className="pt-4 sm:pt-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[13px] sm:text-[13px] font-medium text-slate-400">
+        {/* Monumental Brand Wordmark Close (Flowtrix reference in dark Teklozy theme) */}
+        <div className="relative overflow-hidden py-6 sm:py-8 text-center" aria-hidden="true">
+          <div className="inline-flex items-center justify-center gap-4 sm:gap-6">
+            <svg viewBox="0 0 120 96" className="h-12 w-12 sm:h-20 sm:w-20 lg:h-24 lg:w-24 shrink-0 opacity-90" fill="none">
+              <polygon points="8,10 112,10 96,26 70,26 60,36 50,26 24,26" fill="#0084D4" />
+              <polygon points="30,36 54,36 60,42 66,36 90,36 78,48 69,48 69,76 60,86 51,76 51,48 42,48" fill="#16C4F0" />
+            </svg>
+            <span className="aiaas-footer-wordmark font-display font-bold select-none">
+              {brandName}
+            </span>
+          </div>
+        </div>
+
+        {/* Bottom Copyright Bar */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-white/10 pt-6 text-[13px] font-normal text-[#94A3B8]">
           <p>© {new Date().getFullYear()} {brandName}. All rights reserved.</p>
           <button
             type="button"
             onClick={handleScrollTop}
-            className="text-sky-300 hover:text-white font-bold inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 bg-white/10 hover:bg-white/15 transition-colors cursor-pointer"
+            className="aiaas-btn inline-flex min-h-[38px] items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-4 text-[13px] font-medium text-[#E2E8F0] hover:border-[#16C4F0]/40 hover:bg-white/[0.12] hover:text-white cursor-pointer"
             aria-label="Back to top"
           >
             <span>Back to top</span>
-            <ArrowUp className="w-3.5 h-3.5" />
+            <ArrowUp className="h-3.5 w-3.5 text-[#16C4F0]" strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
       </div>

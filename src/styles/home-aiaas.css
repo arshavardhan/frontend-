@@ -1,172 +1,424 @@
 /* ==========================================================================
-   Home page: AI as a Service
-   Uses the existing Teklozy tokens (blue #0088E0, navy #10233F, text #0F172A,
-   background #F8FAFC, sky #F4F8FC, border #DCE6F0).
+   Teklozy Home — Editorial Flagship + Scroll-Stacking Motion
+   Inspired by Overtone (editorial hero & dark-framed stage) and
+   webanimationv2.mp4 (sticky stacking pastel bands + tilted UI previews).
+   Logo palette: Obsidian #0A0D12 ("Tek"), Cerulean #0084D4 ("lozy"),
+   Cyan #16C4F0 edge, Midnight #0C1420 dark band.
    ========================================================================== */
 
-/* Light sky-blue atmosphere, in the same family as the TekOne hero */
-.aiaas-hero {
-  background:
-    radial-gradient(60% 55% at 85% 20%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 70%),
-    radial-gradient(45% 40% at 8% 18%, rgba(186, 225, 250, 0.55) 0%, rgba(186, 225, 250, 0) 70%),
-    radial-gradient(55% 50% at 70% 95%, rgba(206, 232, 250, 0.6) 0%, rgba(206, 232, 250, 0) 70%),
-    linear-gradient(180deg, #DDEFFC 0%, #EAF5FF 45%, #F4F8FC 85%, #FFFFFF 100%);
+:root {
+  --tk-white: #FFFFFF;
+  --tk-warm: #FAF9F7;
+  --tk-cool: #F3F5F8;
+  --tk-obsidian: #0A0D12;
+  --tk-midnight: #0C1420;
+  --tk-midnight-raised: #131F31;
+  --tk-body: #475569;
+  --tk-muted: #64748B;
+  --tk-cerulean: #0084D4;
+  --tk-cerulean-dark: #006CB0;
+  --tk-cyan: #16C4F0;
+  --tk-hairline: rgba(10, 13, 18, 0.07);
+  --tk-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-/* Agent console */
+.aiaas-home {
+  background-color: var(--tk-white);
+  color: var(--tk-obsidian);
+}
+
+/* Stratify-inspired serene crisp white hero with subtle cerulean bottom wash */
+.aiaas-hero {
+  position: relative;
+  background:
+    radial-gradient(48% 44% at 12% 10%, rgba(0, 132, 212, 0.08) 0%, rgba(0, 132, 212, 0) 70%),
+    radial-gradient(48% 44% at 88% 12%, rgba(91, 100, 230, 0.08) 0%, rgba(91, 100, 230, 0) 70%),
+    linear-gradient(180deg, #FFFFFF 0%, #FAFCFF 48%, #EEF4FC 84%, #F6F9FD 100%);
+}
+
+/* Signature inline tilted logo tile inside the hero headline */
+.aiaas-hero-badge {
+  background: linear-gradient(145deg, #2B8FFF 0%, #0074D9 58%, #0058B8 100%);
+  transform: rotate(-6deg);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.35) inset,
+    0 14px 28px -12px rgba(0, 116, 217, 0.45);
+  transition: transform 240ms var(--tk-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .aiaas-hero-badge:hover {
+    transform: rotate(0deg) scale(1.04);
+  }
+}
+
+/* Quiet floating workflow flanks behind the hero subhead */
+.aiaas-flank-fade {
+  opacity: 0.72;
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.55) 75%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.55) 75%, transparent 100%);
+}
+
+.aiaas-flank-fade-right {
+  opacity: 0.72;
+  mask-image: linear-gradient(270deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.55) 75%, transparent 100%);
+  -webkit-mask-image: linear-gradient(270deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.55) 75%, transparent 100%);
+}
+
+/* Clean subtle frame on the hero dashboard window */
+.aiaas-stage-frame {
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 0 0 1px rgba(10, 13, 18, 0.06),
+    0 24px 60px -28px rgba(10, 25, 58, 0.16);
+}
+
+.aiaas-tile-mist {
+  background-color: rgba(219, 234, 254, 0.35);
+}
+
+.aiaas-tile-sky {
+  background-color: rgba(56, 165, 248, 0.28);
+}
+
+.aiaas-tile-cerulean {
+  background-color: rgba(0, 132, 212, 0.34);
+}
+
+.aiaas-tile-cyan {
+  background-color: rgba(22, 196, 240, 0.26);
+}
+
+.aiaas-tile-periwinkle {
+  background-color: rgba(129, 140, 248, 0.24);
+}
+
+.aiaas-tile-deep {
+  background-color: rgba(37, 99, 235, 0.38);
+}
+
+/* Soft atmospheric floor wash for the dark Flowtrix-inspired footer */
+.aiaas-footer-dark {
+  background:
+    radial-gradient(60% 48% at 50% 108%, rgba(0, 132, 212, 0.42) 0%, rgba(22, 196, 240, 0.16) 42%, rgba(8, 14, 24, 0) 76%),
+    radial-gradient(38% 36% at 18% 96%, rgba(91, 100, 230, 0.18) 0%, rgba(8, 14, 24, 0) 70%),
+    linear-gradient(180deg, #070C14 0%, #0A1322 65%, #0D1B30 100%);
+}
+
+.aiaas-footer-wordmark {
+  font-size: clamp(4.2rem, 15.5vw, 13.5rem);
+  line-height: 0.86;
+  letter-spacing: -0.045em;
+  color: rgba(255, 255, 255, 0.085);
+}
+
+/* Overtone-inspired subtle vertical editorial guides inside the hero */
+.aiaas-hero-guides {
+  background-image:
+    linear-gradient(to right, rgba(10, 13, 18, 0.04) 1px, transparent 1px);
+  background-size: 25% 100%;
+  background-position: center top;
+  pointer-events: none;
+}
+
+/* Overtone-inspired deep midnight backdrop behind the crisp white AgentStage */
+.aiaas-stage-frame {
+  background:
+    radial-gradient(65% 80% at 85% 0%, rgba(0, 132, 212, 0.32) 0%, rgba(0, 132, 212, 0) 65%),
+    radial-gradient(50% 60% at 12% 15%, rgba(22, 196, 240, 0.16) 0%, rgba(22, 196, 240, 0) 62%),
+    var(--tk-midnight);
+  box-shadow: 0 28px 64px -32px rgba(10, 13, 18, 0.35);
+}
+
+.aiaas-stage-window {
+  box-shadow:
+    0 1px 2px rgba(10, 13, 18, 0.08),
+    0 24px 52px -24px rgba(10, 13, 18, 0.35);
+}
+
+/* Crisp signature top brand edge */
+.aiaas-crest-edge {
+  background: linear-gradient(90deg, var(--tk-cerulean) 0%, var(--tk-cyan) 100%);
+}
+
+/* Sticky stacking agent cards (webanimationv2.mp4 signature scroll choreography) */
+.aiaas-stack-card {
+  box-shadow:
+    0 -1px 0 rgba(10, 13, 18, 0.06),
+    0 18px 40px -28px rgba(10, 13, 18, 0.18);
+  transition: transform 280ms var(--tk-ease-out);
+}
+
+/* Tilted floating preview card inside each sticky band */
+.aiaas-tilt-preview {
+  transform: rotate(-1.6deg);
+  box-shadow:
+    0 1px 2px rgba(10, 13, 18, 0.05),
+    0 20px 44px -22px rgba(10, 13, 18, 0.18);
+  transition:
+    transform 300ms var(--tk-ease-out),
+    box-shadow 300ms var(--tk-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .aiaas-stack-card:hover .aiaas-tilt-preview {
+    transform: rotate(0deg) translateY(-3px);
+    box-shadow:
+      0 1px 2px rgba(10, 13, 18, 0.06),
+      0 26px 52px -24px rgba(10, 13, 18, 0.24);
+  }
+
+  .aiaas-card:hover {
+    border-color: rgba(10, 13, 18, 0.16);
+    box-shadow: 0 18px 40px -26px rgba(10, 13, 18, 0.16);
+  }
+
+  .group:hover .aiaas-photo-zoom {
+    transform: scale(1.025);
+  }
+
+  .aiaas-arrow-shift {
+    transition: transform 160ms var(--tk-ease-out);
+  }
+
+  .group:hover .aiaas-arrow-shift {
+    transform: translateX(3px);
+  }
+}
+
+/* Smooth scroll-triggered reveal for sections below the hero */
+.aiaas-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 460ms var(--tk-ease-out),
+    transform 460ms var(--tk-ease-out);
+}
+
+.aiaas-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Hero load stagger */
+.aiaas-enter {
+  opacity: 0;
+  transform: translateY(14px);
+  animation: aiaas-enter 440ms var(--tk-ease-out) forwards;
+}
+
+.aiaas-enter-1 {
+  animation-delay: 0ms;
+}
+
+.aiaas-enter-2 {
+  animation-delay: 60ms;
+}
+
+.aiaas-enter-3 {
+  animation-delay: 120ms;
+}
+
+.aiaas-enter-4 {
+  animation-delay: 180ms;
+}
+
+@keyframes aiaas-enter {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Feed & tab panel transitions */
 .aiaas-feed-item {
-  animation: aiaas-item-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: aiaas-item-in 240ms var(--tk-ease-out) both;
 }
 
 @keyframes aiaas-item-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
+
   to {
     opacity: 1;
-    transform: none;
+    transform: translateY(0);
   }
 }
 
-.aiaas-live-dot {
-  box-shadow: 0 0 0 0 rgba(20, 184, 166, 0.5);
-  animation: aiaas-live 2.4s ease-out infinite;
-}
-
-@keyframes aiaas-live {
-  0% {
-    box-shadow: 0 0 0 0 rgba(20, 184, 166, 0.45);
-  }
-  70%,
-  100% {
-    box-shadow: 0 0 0 7px rgba(20, 184, 166, 0);
-  }
-}
-
-.aiaas-typing span {
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background: #9fb4c8;
-  animation: aiaas-typing 1.1s ease-in-out infinite;
-}
-
-.aiaas-typing span:nth-child(2) {
-  animation-delay: 0.15s;
-}
-
-.aiaas-typing span:nth-child(3) {
-  animation-delay: 0.3s;
-}
-
-@keyframes aiaas-typing {
-  0%,
-  60%,
-  100% {
-    opacity: 0.35;
-    transform: none;
-  }
-  30% {
-    opacity: 1;
-    transform: translateY(-3px);
-  }
-}
-
-/* Navy "as a service" band: a quiet grid texture */
-.aiaas-navy::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(70% 70% at 70% 50%, #000 0%, transparent 100%);
-  pointer-events: none;
-}
-
-/* Service stack: dotted links with signals travelling between layers */
-.aiaas-stack-link span {
-  position: relative;
-  width: 2px;
-  height: 100%;
-  background-image: linear-gradient(rgba(125, 211, 252, 0.55) 50%, transparent 50%);
-  background-size: 2px 6px;
-}
-
-.aiaas-stack-link span::after {
-  content: '';
-  position: absolute;
-  left: -2px;
-  top: 0;
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background: #7dd3fc;
-  box-shadow: 0 0 8px rgba(125, 211, 252, 0.8);
-  animation: aiaas-signal 2.2s linear infinite;
-}
-
-.aiaas-stack-link span:nth-child(2)::after {
-  animation-delay: 0.7s;
-  animation-direction: reverse;
-}
-
-.aiaas-stack-link span:nth-child(3)::after {
-  animation-delay: 1.4s;
-}
-
-@keyframes aiaas-signal {
-  0% {
-    top: 0;
-    opacity: 0;
-  }
-  15%,
-  85% {
-    opacity: 1;
-  }
-  100% {
-    top: calc(100% - 6px);
-    opacity: 0;
-  }
-}
-
-/* How we work line */
-.aiaas-process__fill {
-  transition: transform 160ms linear;
-}
-
-/* Tab panels */
 .aiaas-tabpanel {
-  animation: aiaas-panel-in 260ms ease-out both;
+  animation: aiaas-panel-in 260ms var(--tk-ease-out) both;
 }
 
 @keyframes aiaas-panel-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
+
   to {
     opacity: 1;
-    transform: none;
+    transform: translateY(0);
+  }
+}
+
+/* Subtle typing cadence */
+.aiaas-typing span {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: #94A3B8;
+  animation: aiaas-typing-fade 1.2s ease-in-out infinite;
+}
+
+.aiaas-typing span:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.aiaas-typing span:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes aiaas-typing-fade {
+
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+
+  50% {
+    opacity: 0.85;
+  }
+}
+
+/* Deep midnight band */
+.aiaas-midnight {
+  background-color: var(--tk-midnight);
+}
+
+.aiaas-midnight-layer {
+  background-color: var(--tk-midnight-raised);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Tactile controls */
+.aiaas-btn {
+  transition:
+    background-color 150ms var(--tk-ease-out),
+    border-color 150ms var(--tk-ease-out),
+    color 150ms var(--tk-ease-out),
+    transform 120ms var(--tk-ease-out);
+}
+
+.aiaas-btn:active {
+  transform: scale(0.97);
+}
+
+.aiaas-card {
+  transition:
+    border-color 180ms var(--tk-ease-out),
+    box-shadow 220ms var(--tk-ease-out);
+}
+
+.aiaas-photo-zoom {
+  transition: transform 320ms var(--tk-ease-out);
+}
+
+.aiaas-process__fill {
+  transition: transform 180ms var(--tk-ease-out);
+}
+
+/* Overtone-inspired isometric 3-plate architecture stack */
+.aiaas-iso-scene {
+  perspective: 1100px;
+}
+
+.aiaas-iso-stack {
+  position: relative;
+  width: 260px;
+  height: 290px;
+  margin: 0 auto;
+  transform-style: preserve-3d;
+}
+
+.aiaas-iso-plate {
+  position: absolute;
+  left: 50%;
+  width: 230px;
+  height: 230px;
+  margin-left: -115px;
+  border-radius: 18px;
+  transform: rotateX(56deg) rotateZ(-42deg);
+  transition: transform 320ms var(--tk-ease-out), box-shadow 320ms var(--tk-ease-out);
+}
+
+.aiaas-iso-plate-top {
+  top: -12px;
+  background: linear-gradient(135deg, #FFFFFF 0%, #F1F5F9 100%);
+  border: 1px solid rgba(10, 13, 18, 0.12);
+  box-shadow: 0 18px 34px -18px rgba(10, 13, 18, 0.2);
+}
+
+.aiaas-iso-plate-mid {
+  top: 52px;
+  background: linear-gradient(135deg, rgba(0, 132, 212, 0.22) 0%, rgba(22, 196, 240, 0.32) 100%);
+  border: 1.5px solid rgba(0, 132, 212, 0.55);
+  box-shadow: 0 22px 44px -16px rgba(0, 132, 212, 0.28);
+  backdrop-filter: blur(8px);
+}
+
+.aiaas-iso-plate-bot {
+  top: 116px;
+  background: linear-gradient(135deg, #0C1420 0%, #162438 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 28px 50px -20px rgba(10, 13, 18, 0.38);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .aiaas-iso-scene:hover .aiaas-iso-plate-top {
+    transform: rotateX(56deg) rotateZ(-42deg) translateZ(16px);
+  }
+
+  .aiaas-iso-scene:hover .aiaas-iso-plate-mid {
+    transform: rotateX(56deg) rotateZ(-42deg) translateZ(4px);
+  }
+
+  .aiaas-iso-scene:hover .aiaas-iso-plate-bot {
+    transform: rotateX(56deg) rotateZ(-42deg) translateZ(-10px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .aiaas-iso-plate {
+    transition: none;
+  }
+
+  .aiaas-iso-scene:hover .aiaas-iso-plate-top,
+  .aiaas-iso-scene:hover .aiaas-iso-plate-mid,
+  .aiaas-iso-scene:hover .aiaas-iso-plate-bot {
+    transform: rotateX(56deg) rotateZ(-42deg);
+  }
+
+  .aiaas-enter,
+  .aiaas-reveal,
   .aiaas-feed-item,
   .aiaas-tabpanel,
-  .aiaas-live-dot,
-  .aiaas-typing span,
-  .aiaas-stack-link span::after {
+  .aiaas-typing span {
+    opacity: 1;
+    transform: none;
     animation: none;
+    transition: none;
   }
 
-  .aiaas-stack-link span::after {
-    display: none;
-  }
-
+  .aiaas-tilt-preview,
+  .aiaas-stack-card,
+  .aiaas-btn,
+  .aiaas-card,
+  .aiaas-photo-zoom,
+  .aiaas-arrow-shift,
   .aiaas-process__fill {
+    transform: none;
     transition: none;
   }
 }
